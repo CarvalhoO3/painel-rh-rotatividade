@@ -2,6 +2,8 @@
 
 Projeto de portfólio de análise de dados sobre rotatividade de funcionários, com SQL, Python e um painel em HTML.
 
+**[Ver o painel](https://carvalhoo3.github.io/painel-rh-rotatividade/painel.html)**
+
 ![Taxa de saída por fator](graficos/fatores.png)
 
 ## Pergunta de negócio
