@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="sem-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de RH: quem sai, onde e quem tem mais risco | Luan Carvalho</title>
+<meta name="description" content="Análise de rotatividade com a base fictícia de estudo da IBM (1.470 funcionários): taxa de saída por departamento, cargo, hora extra, tempo de empresa e salário, com SQL e Python.">
+<meta name="theme-color" content="#ECEEE9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%2216%22 width=%226%22 height=%2212%22 fill=%22%2318202D%22/%3E%3Crect x=%2213%22 y=%229%22 width=%226%22 height=%2219%22 fill=%22%23F2C230%22/%3E%3Crect x=%2222%22 y=%224%22 width=%226%22 height=%2224%22 fill=%22%2318202D%22/%3E%3C/svg%3E">
+<script>document.documentElement.className = "js";</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<style>
+  /* Mesmo sistema do portfólio: papel frio, tinta grafite, cobalto para ação
+     e marca-texto amarelo só no número que importa. */
+  :root {
+    --papel: #ECEEE9;
+    --folha: #F7F8F5;
+    --trilho: #E3E6E0;
+    --tinta: #18202D;
+    --grafite: #475163;
+    --linha: rgba(24, 32, 45, 0.14);
+    --linha-forte: rgba(24, 32, 45, 0.28);
+    --cobalto: #2B45D8;
+    --cobalto-escuro: #1F34AE;
+    --neutro: #6F788A;
+    --marca-texto: #F2C230;
+    --r0: #C5CCF4; --r1: #8798EC; --r2: #4A60E0; --r3: #1F34AE;
+
+    --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --texto: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+    --pequeno: 0.875rem;
+    --micro: 0.8125rem;
+    --titulo: clamp(2rem, 1.35rem + 2.8vw, 3.5rem);
+    --titulo-2: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+    --numero: clamp(2.25rem, 1.8rem + 2vw, 3.25rem);
+
+    --margem: clamp(1rem, 0.5rem + 2.6vw, 3rem);
+    --largura: 76rem;
+    --raio: 6px;
+    --saida: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+  body {
+    margin: 0; background: var(--papel); color: var(--tinta);
+    font-family: var(--fonte); font-size: var(--texto); line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--marca-texto); color: var(--tinta); }
+  a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--cobalto); outline-offset: 3px; border-radius: 2px; }
+  h1, h2, h3 { margin: 0; line-height: 1.08; letter-spacing: -0.025em; font-weight: 750; text-wrap: balance; }
+  p { margin: 0 0 1em; max-width: 64ch; text-wrap: pretty; }
+  mark { background: linear-gradient(transparent 58%, var(--marca-texto) 58%, var(--marca-texto) 92%, transparent 92%);
+         color: inherit; padding: 0 0.08em; font-weight: 650; }
+  /* Números tabulares só nas tabelas: nesta fonte o modo tabular alarga vírgula e ponto. */
+  .pular { position: absolute; left: 1rem; top: -4rem; z-index: 30; background: var(--tinta); color: var(--papel);
+           padding: 0.75rem 1rem; text-decoration: none; }
+  .pular:focus { top: 1rem; color: var(--papel); }
+  .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Barra do topo (igual à do portfólio) */
+  .barra-topo {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    padding: 0.4rem var(--margem);
+    background: color-mix(in srgb, var(--papel) 86%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--linha);
+  }
+  .marca { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 44px;
+           color: var(--tinta); text-decoration: none; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+  .marca:hover { color: var(--tinta); text-decoration: underline; }
+  .marca .sep { color: var(--grafite); font-weight: 500; }
+  .barra-topo nav ul { display: flex; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
+  .barra-topo nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.6rem;
+                      color: var(--tinta); text-decoration: none; font-size: var(--pequeno); font-weight: 600; }
+  .barra-topo nav a:hover { color: var(--cobalto); text-decoration: underline; }
+  .nav-secao { display: none; }
+  @media (min-width: 52rem) { .nav-secao { display: list-item; } }
+
+  .pagina { max-width: var(--largura); margin: 0 auto; padding: 0 var(--margem); }
+
+  /* Abertura */
+  .abertura { padding: clamp(2.5rem, 2rem + 4vw, 5rem) 0 clamp(2rem, 1.5rem + 2vw, 3rem); }
+  .rotulo { margin: 0 0 0.9rem; font-size: var(--pequeno); font-weight: 650; color: var(--grafite);
+            display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; }
+  .selo { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.6rem; border-radius: 999px;
+          border: 1px solid var(--linha-forte); font-size: var(--micro); font-weight: 600; color: var(--tinta); }
+  .selo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--marca-texto); outline: 1px solid rgba(24,32,45,.35); }
+  h1 { font-size: var(--titulo); max-width: 20ch; margin-bottom: 1rem; letter-spacing: -0.035em; }
+  .lide { font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem); line-height: 1.45; color: var(--grafite); max-width: 52ch; }
+
+  .kpis { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 0.75rem;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); }
+  .kpi { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio);
+         padding: 1.15rem 1.25rem 1.1rem; display: grid; gap: 0.35rem; align-content: start; }
+  .kpi-nome { font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
+  .kpi-valor { font-size: var(--numero); font-weight: 750; line-height: 1; letter-spacing: -0.04em; margin: 0.15rem 0 0.1rem; }
+  .kpi:first-child .kpi-valor { justify-self: start; padding: 0 0.06em;
+    background: linear-gradient(transparent 60%, var(--marca-texto) 60%, var(--marca-texto) 90%, transparent 90%); }
+  .kpi-contexto { font-size: var(--pequeno); color: var(--grafite); line-height: 1.4; margin: 0; }
+  .mini { display: grid; gap: 4px; margin-top: 0.55rem; }
+  .mini span { display: block; height: 6px; border-radius: 0 3px 3px 0; background: var(--neutro); }
+  .mini span:first-child { background: var(--cobalto); }
+
+  /* Seções */
+  .secao { padding: clamp(2.5rem, 2rem + 3vw, 4.5rem) 0 0; }
+  .secao-cabeca { margin-bottom: 1.5rem; }
+  .secao-cabeca h2 { font-size: var(--titulo-2); margin-bottom: 0.6rem; }
+  .secao-cabeca p { color: var(--grafite); margin: 0; }
+  .indice { display: block; font-size: var(--micro); font-weight: 700; letter-spacing: 0.06em; color: var(--grafite); margin-bottom: 0.6rem; }
+
+  /* Explorar */
+  .js .so-sem-js, .sem-js .so-js { display: none !important; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end;
+             padding: 1rem; background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio); }
+  .campo { display: grid; gap: 0.3rem; min-width: min(100%, 13rem); flex: 1 1 13rem; }
+  .campo label, .grupo-opcoes legend { font-size: var(--micro); font-weight: 650; color: var(--grafite); }
+  select {
+    font: inherit; font-size: var(--pequeno); color: var(--tinta); min-height: 44px; width: 100%;
+    padding: 0 2.2rem 0 0.75rem; border: 1.5px solid var(--linha-forte); border-radius: var(--raio);
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2318202D' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 0.8rem center;
+    appearance: none; cursor: pointer; transition: border-color 150ms var(--saida);
+  }
+  select:hover { border-color: var(--tinta); }
+  .grupo-opcoes { border: 0; margin: 0; padding: 0; min-width: 0; flex: 2 1 22rem; }
+  .grupo-opcoes legend { padding: 0; margin-bottom: 0.3rem; }
+  .pilulas { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .pilulas label { position: relative; }
+  .pilulas input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .pilulas span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; border-radius: 999px;
+                  border: 1.5px solid color-mix(in srgb, var(--tinta) 40%, transparent); font-size: var(--pequeno); font-weight: 600;
+                  transition: background-color 150ms var(--saida), color 150ms var(--saida), transform 150ms var(--saida); }
+  .pilulas label:hover span { border-color: var(--tinta); }
+  .pilulas input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+  .pilulas input:focus-visible + span { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+  .pilulas label:active span { transform: scale(0.97); }
+  .limpar { font: inherit; font-size: var(--pequeno); font-weight: 650; min-height: 44px; padding: 0 0.9rem;
+            background: transparent; color: var(--cobalto); border: 0; border-radius: var(--raio); cursor: pointer;
+            text-decoration: underline; text-underline-offset: 0.2em; }
+  .limpar:hover { color: var(--cobalto-escuro); }
+  .limpar:disabled { color: var(--neutro); text-decoration: none; cursor: default; }
+
+  .resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1rem; margin: 1.25rem 0 0;
+            padding: 0 0 1.25rem; border-bottom: 1px solid var(--linha); }
+  .resumo div { display: grid; gap: 0.1rem; }
+  .resumo dt { font-size: var(--micro); font-weight: 600; color: var(--grafite); }
+  .resumo dd { margin: 0; font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+  .resumo .comparacao { display: block; margin-top: 0.3rem; font-size: var(--micro); font-weight: 500; color: var(--grafite); letter-spacing: 0; line-height: 1.35; }
+  .paineis { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .painel { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio); padding: clamp(1rem, 0.8rem + 1vw, 1.5rem); min-width: 0; }
+  .painel h3 { font-size: 1.125rem; letter-spacing: -0.015em; margin-bottom: 0.4rem; }
+  .resposta { color: var(--tinta); min-height: 3em; margin-bottom: 1rem; }
+  .atualizando .grafico { opacity: 0.55; }
+  .grafico { transition: opacity 150ms var(--saida); }
+
+  /* Gráfico de barras (HTML desenhado a partir dos dados) */
+  .barras { display: grid; gap: 0.7rem; }
+  .barra-linha { display: grid; grid-template-columns: minmax(0, 1fr) 3.6rem; grid-template-areas: "rot val" "trilho trilho";
+                 gap: 0.25rem 0.75rem; align-items: center; border-radius: 4px; }
+  .barra-rot { grid-area: rot; display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; min-width: 0; }
+  .barra-nome { font-size: var(--pequeno); font-weight: 600; }
+  .barra-n { font-size: var(--micro); color: var(--grafite); }
+  .barra-val { grid-area: val; text-align: right; font-weight: 700; font-size: var(--pequeno); }
+  .barra-trilho { grid-area: trilho; position: relative; height: 14px; background: var(--trilho); border-radius: 0 4px 4px 0; }
+  .barra { position: absolute; inset: 0; background: var(--neutro); border-radius: 0 4px 4px 0;
+           clip-path: inset(0 calc(100% - var(--w, 0%)) 0 0 round 0 4px 4px 0);
+           transition: clip-path 380ms var(--saida); }
+  .acima .barra { background: var(--cobalto); }
+  .pequeno .barra { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 7px); }
+  .barra-media { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--tinta); transition: left 380ms var(--saida); }
+  @media (min-width: 40rem) {
+    .barra-linha { grid-template-columns: minmax(9rem, 34%) minmax(0, 1fr) 3.6rem; grid-template-areas: "rot trilho val"; }
+    .barra-rot { flex-direction: column; gap: 0; }
+  }
+  .barra-linha:hover .barra-nome { text-decoration: underline; text-underline-offset: 0.2em; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin: 0.9rem 0 0; padding: 0; list-style: none;
+             font-size: var(--micro); color: var(--grafite); }
+  .legenda li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .ch { display: inline-block; width: 14px; height: 10px; border-radius: 0 3px 3px 0; background: var(--neutro); }
+  .ch.cobalto { background: var(--cobalto); }
+  .ch.media { width: 2px; height: 14px; border-radius: 0; background: var(--tinta); }
+  .ch.listra { background: var(--neutro) repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 7px); }
+  .ch.ponto { width: 11px; height: 11px; border-radius: 50%; background: var(--cobalto); }
+  .ch.vazio { width: 11px; height: 11px; border-radius: 50%; background: var(--folha); border: 2px solid var(--neutro); }
+  .ch.linha-ic { width: 16px; height: 2px; border-radius: 0; background: var(--cobalto); }
+
+  /* Concentração: barra dividida em partes */
+  .partes { display: grid; gap: 0.5rem; margin-top: 1.25rem; }
+  .partes-linha { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.75rem; align-items: center; }
+  .partes-nome { font-size: var(--pequeno); font-weight: 600; }
+  .partes-barra { display: flex; gap: 2px; height: 28px; }
+  .parte { min-width: 0; border-radius: 4px; display: flex; align-items: center; padding-left: 6px;
+           font-size: var(--micro); font-weight: 700; color: var(--tinta); overflow: hidden; white-space: nowrap; padding-right: 6px; }
+  .parte.f0 { background: var(--r0); } .parte.f1 { background: var(--r1); }
+  .parte.f2 { background: var(--r2); color: #fff; } .parte.f3 { background: var(--r3); color: #fff; }
+  .ch.f0 { background: var(--r0); border-radius: 2px; } .ch.f1 { background: var(--r1); border-radius: 2px; }
+  .ch.f2 { background: var(--r2); border-radius: 2px; } .ch.f3 { background: var(--r3); border-radius: 2px; }
+  .vazio-msg { color: var(--grafite); font-size: var(--pequeno); padding: 0.75rem 0; margin: 0; }
+
+  /* Pontos ligados (fatores) e intervalo (regressão) */
+  .eixo { position: relative; height: 1.25rem; margin-bottom: 0.4rem; font-size: 0.75rem; color: var(--grafite); }
+  .eixo span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .pontos .barra-trilho { background: transparent; height: 22px; border-radius: 0;
+                          background-image: linear-gradient(var(--trilho), var(--trilho)); background-size: 100% 2px; background-position: 0 50%; background-repeat: no-repeat; }
+  .liga { position: absolute; top: 50%; height: 4px; margin-top: -2px; background: color-mix(in srgb, var(--cobalto) 35%, var(--folha)); border-radius: 2px; }
+  .pt { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+        background: var(--cobalto); box-shadow: 0 0 0 2px var(--folha); }
+  .pt.resto { background: var(--folha); border: 2.5px solid var(--neutro); }
+  .pt.fraco { background: var(--neutro); }
+  .ref { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px solid var(--grafite); }
+  .grade-eixo { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--linha); }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 600; color: var(--grafite); border: 1px solid var(--linha-forte);
+         border-radius: 999px; padding: 0 0.45rem; margin-left: 0.25rem; }
+  .alternar { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-size: var(--pequeno); font-weight: 600; cursor: pointer; }
+  .alternar input { width: 18px; height: 18px; accent-color: var(--cobalto); margin: 0; }
+
+  /* Achados */
+  .achado { display: grid; gap: 1.25rem 2.5rem; padding: 2rem 0; border-top: 1px solid var(--linha); }
+  .achado:first-of-type { border-top: 0; padding-top: 0.5rem; }
+  .achado h3 { font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem); margin-bottom: 0.75rem; }
+  .achado .resposta { min-height: 0; font-size: 1.0625rem; }
+  .achado .nota { font-size: var(--pequeno); color: var(--grafite); }
+  figure { margin: 0; min-width: 0; }
+  figure .grafico + .grafico { margin-top: 1.75rem; }
+  .grafico-titulo { font-size: var(--pequeno); font-weight: 700; margin: 0 0 0.75rem; }
+  .fig-png { display: block; width: 100%; height: auto; border-radius: 4px; outline: 1px solid rgba(0,0,0,.08); outline-offset: -1px; background: #fff; }
+  @media (min-width: 60rem) {
+    .achado { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+    .achado-texto { position: sticky; top: 5rem; align-self: start; }
+    .paineis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+
+  /* Tabelas */
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 0.4rem;
+            font-size: var(--pequeno); font-weight: 650; color: var(--cobalto); }
+  summary:hover { color: var(--cobalto-escuro); text-decoration: underline; }
+  .tabela-caixa { overflow: auto; max-height: 26rem; margin-top: 0.5rem; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--folha); }
+  .tabela-caixa.aberta { max-height: none; margin-top: 1.25rem; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--pequeno); }
+  caption { text-align: left; padding: 0.75rem 0.9rem 0.25rem; font-size: var(--micro); font-weight: 650; color: var(--grafite); }
+  th, td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--linha); text-align: left; vertical-align: top; }
+  td { min-width: 9rem; }
+  td.num, th.num { text-align: right; white-space: nowrap; min-width: 0; font-variant-numeric: tabular-nums; }
+  thead th { position: sticky; top: 0; z-index: 1; background: var(--folha); font-size: var(--micro); font-weight: 650; color: var(--grafite);
+             box-shadow: inset 0 -1px 0 var(--linha-forte); white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--trilho) 55%, var(--folha)); }
+  th button { font: inherit; color: inherit; background: none; border: 0; padding: 0.35rem 0; min-height: 44px; cursor: pointer;
+              display: inline-flex; align-items: center; gap: 0.3rem; text-align: inherit; }
+  th button::after { content: "\2195"; opacity: 0.45; font-size: 0.9em; }
+  th[aria-sort="ascending"] button::after { content: "\2191"; opacity: 1; }
+  th[aria-sort="descending"] button::after { content: "\2193"; opacity: 1; }
+  th button:hover { color: var(--tinta); }
+
+  /* Recomendações e método */
+  .lista-recs { margin: 0; padding: 0; list-style: none; counter-reset: rec; display: grid; gap: 0;
+                border-top: 1px solid var(--linha); }
+  .lista-recs li { counter-increment: rec; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0.75rem;
+                   padding: 1rem 0; border-bottom: 1px solid var(--linha); max-width: 70ch; text-wrap: pretty; }
+  .lista-recs li::before { content: counter(rec, decimal-leading-zero); font-weight: 750; color: var(--cobalto); }
+  .conclusoes { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.6rem; max-width: 72ch; }
+  .metodo { display: grid; gap: 0; margin: 0; }
+  .metodo > div { display: grid; gap: 0.2rem 2rem; padding: 1rem 0; border-top: 1px solid var(--linha); }
+  .metodo > div:last-child { border-bottom: 1px solid var(--linha); }
+  .metodo dt { font-weight: 700; }
+  .metodo dd { margin: 0; color: var(--grafite); max-width: 68ch; }
+  .metodo ul { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+  @media (min-width: 40rem) { .metodo > div { grid-template-columns: 12rem minmax(0, 1fr); } }
+  .botoes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+  .botao { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.15rem; border-radius: 999px;
+           border: 1.5px solid var(--tinta); color: var(--tinta); font-weight: 600; font-size: var(--pequeno); text-decoration: none;
+           transition: background-color 150ms var(--saida), color 150ms var(--saida), transform 150ms var(--saida); }
+  .botao:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
+  .botao:active { transform: scale(0.97); }
+  .botao-principal { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
+  .botao-principal:hover { background: var(--cobalto-escuro); border-color: var(--cobalto-escuro); color: #fff; }
+
+  .rodape { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem;
+            margin-top: clamp(3rem, 2rem + 4vw, 5rem); padding: 1.25rem 0 2rem; border-top: 1px solid var(--linha);
+            color: var(--grafite); font-size: var(--pequeno); }
+  .rodape p { margin: 0; }
+
+  /* Dica (tooltip) */
+  .dica { position: fixed; z-index: 40; pointer-events: none; max-width: 17rem; padding: 0.55rem 0.75rem;
+          background: var(--tinta); color: var(--papel); border-radius: var(--raio); font-size: var(--micro); line-height: 1.4;
+          box-shadow: 0 6px 20px rgba(24,32,45,.22); opacity: 0; transform: translateY(4px);
+          transition: opacity 120ms var(--saida), transform 120ms var(--saida); }
+  .dica.visivel { opacity: 1; transform: none; }
+  .dica strong { display: block; font-size: 1rem; }
+  .dica span { display: block; }
+  .dica .fraca { color: #C9CED8; }
+  [data-dica] { cursor: default; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  }
+  @media (forced-colors: active) {
+    .barra, .parte, .pt, .mini span { forced-color-adjust: none; }
+  }
+  @media print {
+    .barra-topo, .filtros, .so-js { display: none !important; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="barra-topo">
+  <a class="marca" href="https://carvalhoo3.github.io/">
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="16" width="6" height="12" fill="currentColor"/><rect x="13" y="9" width="6" height="19" fill="#F2C230"/><rect x="22" y="4" width="6" height="24" fill="currentColor"/></svg>
+    <span>Luan Carvalho</span><span class="sep">· portfólio</span>
+  </a>
+  <nav aria-label="Seções do painel">
+    <ul>
+      <li class="nav-secao"><a href="#explorar">Explorar</a></li>
+      <li class="nav-secao"><a href="#achados">Achados</a></li>
+      <li class="nav-secao"><a href="#metodo">Como foi feito</a></li>
+      <li><a href="{{github}}">Ver o código</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="conteudo" class="pagina">
+  <section class="abertura" aria-labelledby="titulo">
+    <p class="rotulo">Projeto de análise de dados · RH <span class="selo">Dados fictícios de estudo da IBM</span></p>
+    <h1 id="titulo">Quem sai da empresa, onde e quem tem mais risco</h1>
+    <p class="lide">{{funcionarios}} funcionários de uma base fictícia, criada pela IBM para estudo, analisados com SQL e Python.
+      Os números mostram quais grupos saem mais. Eles apontam associação, não causa.</p>
+
+    <ul class="kpis">
+      <li class="kpi">
+        <span class="kpi-nome">Taxa de saída da empresa</span>
+        <span class="kpi-valor">{{taxa_geral}}</span>
+        <p class="kpi-contexto">{{sairam}} de {{funcionarios}} pessoas saíram. Juntas, recebiam {{pct_folha_saiu}} da folha mensal.</p>
+      </li>
+      <li class="kpi">
+        <span class="kpi-nome">Saída com menos de 2 anos de casa</span>
+        <span class="kpi-valor">{{tempo_novo_taxa}}</span>
+        <p class="kpi-contexto">Contra {{tempo_antigo_taxa}} de quem tem 10 anos ou mais.</p>
+        <span class="mini so-js" data-valores="{{tempo_novo_taxa}}|{{tempo_antigo_taxa}}" aria-hidden="true"></span>
+      </li>
+      <li class="kpi">
+        <span class="kpi-nome">Saída de quem faz hora extra</span>
+        <span class="kpi-valor">{{he_taxa}}</span>
+        <p class="kpi-contexto">Contra {{sem_he_taxa}} de quem não faz. {{he_pct}} da empresa faz hora extra.</p>
+        <span class="mini so-js" data-valores="{{he_taxa}}|{{sem_he_taxa}}" aria-hidden="true"></span>
+      </li>
+      <li class="kpi">
+        <span class="kpi-nome">Saída de quem soma os 3 fatores</span>
+        <span class="kpi-valor">{{tres_taxa}}</span>
+        <p class="kpi-contexto">São {{tres_n}} pessoas. Sem nenhum dos fatores, a taxa é {{zero_taxa}}.</p>
+        <span class="mini so-js" data-valores="{{tres_taxa}}|{{zero_taxa}}" aria-hidden="true"></span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="secao so-js" id="explorar" aria-labelledby="explorar-titulo">
+    <div class="secao-cabeca">
+      <span class="indice">EXPLORAR</span>
+      <h2 id="explorar-titulo">Escolha um departamento ou cargo e compare com a média</h2>
+      <p>Os 3 fatores do topo são menos de 2 anos de empresa, hora extra e faixa salarial mais baixa. Tudo abaixo muda junto com o filtro.</p>
+    </div>
+
+    <form class="filtros" id="filtros" onsubmit="return false">
+      <div class="campo">
+        <label for="f-dep">Departamento</label>
+        <select id="f-dep"><option value="">Todos os departamentos</option></select>
+      </div>
+      <div class="campo">
+        <label for="f-cargo">Cargo</label>
+        <select id="f-cargo"><option value="">Todos os cargos</option></select>
+      </div>
+      <fieldset class="grupo-opcoes">
+        <legend>Comparar a taxa de saída por</legend>
+        <div class="pilulas">
+          <label><input type="radio" name="dim" value="he" checked><span>Hora extra</span></label>
+          <label><input type="radio" name="dim" value="tempo"><span>Tempo de empresa</span></label>
+          <label><input type="radio" name="dim" value="faixa"><span>Faixa salarial</span></label>
+        </div>
+      </fieldset>
+      <button type="button" class="limpar" id="limpar" disabled>Limpar filtros</button>
+    </form>
+
+    <dl class="resumo" id="resumo" aria-live="polite">
+      <div><dt>Pessoas</dt><dd id="r-n">{{funcionarios}}</dd></div>
+      <div><dt>Saíram</dt><dd id="r-s">{{sairam}}</dd></div>
+      <div><dt>Taxa de saída</dt><dd><span id="r-taxa">{{taxa_geral}}</span> <span class="comparacao" id="r-comp"></span></dd></div>
+    </dl>
+
+    <div class="paineis" id="paineis">
+      <section class="painel" aria-labelledby="p1-titulo">
+        <h3 id="p1-titulo">Que grupo sai mais que a média?</h3>
+        <p class="resposta" id="p1-resposta" aria-live="polite"></p>
+        <div class="grafico" id="g-fator"></div>
+        <ul class="legenda">
+          <li><span class="ch cobalto"></span>acima da média do recorte</li>
+          <li><span class="ch"></span>na média ou abaixo</li>
+          <li><span class="ch media"></span>média do recorte</li>
+          <li><span class="ch listra"></span>menos de 20 pessoas: oscila muito</li>
+        </ul>
+      </section>
+      <section class="painel" aria-labelledby="p2-titulo">
+        <h3 id="p2-titulo">Quanto da saída se concentra em quem soma fatores?</h3>
+        <p class="resposta" id="p2-resposta" aria-live="polite"></p>
+        <div class="grafico" id="g-risco"></div>
+        <div class="partes" id="g-partes"></div>
+        <ul class="legenda">
+          <li><span class="ch f0"></span>0 fatores</li>
+          <li><span class="ch f1"></span>1</li>
+          <li><span class="ch f2"></span>2</li>
+          <li><span class="ch f3"></span>3 fatores</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <section class="secao so-sem-js" aria-labelledby="sem-js-titulo">
+    <div class="secao-cabeca">
+      <h2 id="sem-js-titulo">Taxa de saída pelo número de fatores de risco</h2>
+      <p>Os filtros por departamento e cargo precisam de JavaScript. Os números da empresa toda estão abaixo e na tabela de cada achado.</p>
+    </div>
+    <img class="fig-png" src="graficos/perfil_risco.png" alt="Taxa de saída pelo número de fatores: {{zero_taxa}} sem nenhum e {{tres_taxa}} com os 3." loading="lazy">
+  </section>
+
+  <section class="secao" id="achados" aria-labelledby="achados-titulo">
+    <div class="secao-cabeca">
+      <span class="indice">ACHADOS</span>
+      <h2 id="achados-titulo">O que os dados mostram</h2>
+    </div>
+
+    <article class="achado" aria-labelledby="a1">
+      <div class="achado-texto">
+        <span class="indice">01 · ONDE</span>
+        <h3 id="a1">Onde a saída é maior?</h3>
+        <p class="resposta">{{dep_alto}} tem a maior taxa entre os departamentos (<mark>{{dep_alto_taxa}}</mark>). Por cargo, {{cargo_alto}} chega a <mark>{{cargo_alto_taxa}}</mark>, com {{cargo_alto_n}} pessoas.</p>
+        <p class="nota">Cargos com poucas pessoas oscilam mais. {{cargo_baixo}}, por exemplo, tem {{cargo_baixo_taxa}}.</p>
+      </div>
+      <figure>
+        <div class="grafico" id="g-dep"><noscript><img class="fig-png" src="graficos/cargos.png" alt="Taxa de saída por cargo. {{cargo_alto}} tem a maior, {{cargo_alto_taxa}}." loading="lazy"></noscript></div>
+        <div class="grafico" id="g-cargo"></div>
+        <ul class="legenda so-js">
+          <li><span class="ch cobalto"></span>acima da média da empresa</li>
+          <li><span class="ch"></span>na média ou abaixo</li>
+          <li><span class="ch media"></span>média da empresa ({{taxa_geral}})</li>
+        </ul>
+        <details><summary>Ver em tabela</summary><!--BLOCO:tabela_onde--></details>
+      </figure>
+    </article>
+
+    <article class="achado" aria-labelledby="a2">
+      <div class="achado-texto">
+        <span class="indice">02 · FATORES</span>
+        <h3 id="a2">Quais fatores mais separam quem sai de quem fica?</h3>
+        <p class="resposta">Menos de 2 anos de empresa ({{tempo_novo_taxa}}), hora extra ({{he_taxa}}) e faixa salarial mais baixa ({{faixa1_taxa}}). Em cada um, a taxa é de <mark>{{vezes_min}} a {{vezes_max}} vezes</mark> a do resto da empresa.</p>
+        <p class="nota">Cada fator divide a empresa em dois grupos. Ordem: maior diferença em pontos percentuais. Só entram no ranking grupos com pelo menos 10% das pessoas.</p>
+      </div>
+      <figure>
+        <label class="alternar so-js"><input type="checkbox" id="mostrar-pequenos"> Mostrar também os grupos pequenos</label>
+        <div class="grafico" id="g-fatores"><noscript><img class="fig-png" src="graficos/fatores.png" alt="Taxa de saída de quem tem cada fator, com a do resto da empresa." loading="lazy"></noscript></div>
+        <ul class="legenda so-js">
+          <li><span class="ch ponto"></span>quem tem o fator</li>
+          <li><span class="ch vazio"></span>resto da empresa</li>
+        </ul>
+        <details><summary>Ver em tabela</summary><!--BLOCO:tabela_fatores--></details>
+      </figure>
+    </article>
+
+    <article class="achado" aria-labelledby="a3">
+      <div class="achado-texto">
+        <span class="indice">03 · SATISFAÇÃO E DISTÂNCIA</span>
+        <h3 id="a3">Satisfação e distância de casa pesam?</h3>
+        <p class="resposta">Pesam, mas menos. Com satisfação baixa no ambiente a taxa é <mark>{{amb1_taxa}}</mark>, contra {{amb4_taxa}} na nota mais alta. Quem mora mais longe sai {{dist_longe_taxa}}; quem mora mais perto, {{dist_perto_taxa}}.</p>
+        <p class="nota">Notas de 1 a 4 da pesquisa interna. A base não informa a unidade da distância.</p>
+      </div>
+      <figure>
+        <div class="so-js">
+          <div class="pilulas" role="radiogroup" aria-label="Pergunta mostrada no gráfico" id="sat-opcoes"></div>
+        </div>
+        <div class="grafico" id="g-sat" style="margin-top:1rem"><noscript><img class="fig-png" src="graficos/satisfacao.png" alt="Taxa de saída por nota de satisfação." loading="lazy"><img class="fig-png" src="graficos/recortes.png" alt="Taxa de saída por faixa salarial, hora extra, distância de casa e tempo de empresa." loading="lazy" style="margin-top:1rem"></noscript></div>
+        <ul class="legenda so-js">
+          <li><span class="ch cobalto"></span>acima da média da empresa</li>
+          <li><span class="ch"></span>na média ou abaixo</li>
+          <li><span class="ch media"></span>média da empresa ({{taxa_geral}})</li>
+        </ul>
+        <details><summary>Ver em tabela</summary><!--BLOCO:tabela_sat--></details>
+      </figure>
+    </article>
+
+    <article class="achado" aria-labelledby="a4">
+      <div class="achado-texto">
+        <span class="indice">04 · FATORES JUNTOS</span>
+        <h3 id="a4">Quando os fatores entram juntos na conta, o que se mantém?</h3>
+        <p class="resposta">Os 3 fatores do topo continuam ligados a mais saída. A maior razão de chances é de quem tem o fator "{{reg_topo}}": chances de saída <mark>{{reg_topo_or}} vezes</mark> maiores, com os outros fatores iguais.</p>
+        <p class="nota">Vários fatores andam juntos: quem tem menos de 2 anos de empresa ganha em média {{sal_novos}} por mês, contra {{sal_resto}} do resto, e {{novos_faixa1}} dessas pessoas estão na faixa salarial mais baixa. A regressão logística separa um pouco esse efeito. Ela mostra associação, não causa, e foi medida na própria base (AUC {{auc}}), sem teste em dados novos.</p>
+      </div>
+      <figure>
+        <div class="grafico" id="g-reg"><noscript><img class="fig-png" src="graficos/regressao.png" alt="Razão de chances de cada fator na regressão logística, com intervalo de 95%." loading="lazy"></noscript></div>
+        <ul class="legenda so-js">
+          <li><span class="ch ponto"></span>razão de chances</li>
+          <li><span class="ch linha-ic"></span>intervalo de 95%</li>
+          <li><span class="ch media"></span>1 = mesmas chances</li>
+        </ul>
+        <div class="tabela-caixa-externa"><!--BLOCO:tabela_reg--></div>
+      </figure>
+    </article>
+  </section>
+
+  <section class="secao" id="recomendacoes" aria-labelledby="rec-titulo">
+    <div class="secao-cabeca">
+      <span class="indice">PARA O RH</span>
+      <h2 id="rec-titulo">O que eu levaria para a reunião</h2>
+      <p>Como a base é fictícia, as recomendações mostram o raciocínio. Numa empresa real, o próximo passo seria repetir a análise com os dados dela.</p>
+    </div>
+    <ol class="lista-recs"><!--BLOCO:recomendacoes--></ol>
+    <details>
+      <summary>Ver todas as conclusões com os números</summary>
+      <ol class="conclusoes" style="margin-top:0.75rem"><!--BLOCO:conclusoes--></ol>
+    </details>
+  </section>
+
+  <section class="secao" id="metodo" aria-labelledby="metodo-titulo">
+    <div class="secao-cabeca">
+      <span class="indice">COMO FOI FEITO</span>
+      <h2 id="metodo-titulo">Fonte, método e cuidados</h2>
+    </div>
+    <dl class="metodo">
+      <div><dt>Fonte</dt><dd><a href="https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset">IBM HR Analytics Employee Attrition &amp; Performance</a> (Kaggle), baixada do repositório <a href="https://github.com/IBM/employee-attrition-aif360">IBM/employee-attrition-aif360</a>. Base fictícia, criada por cientistas de dados da IBM para estudo: {{funcionarios}} funcionários, uma linha por pessoa.</dd></div>
+      <div><dt>Licença</dt><dd><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> para a base e <a href="https://opendatacommons.org/licenses/dbcl/1-0/">DbCL 1.0</a> para o conteúdo.</dd></div>
+      <div><dt>Período</dt><dd>A base não informa. É uma foto só da empresa, com a marcação de quem saiu.</dd></div>
+      <div><dt>Método</dt><dd>O CSV vira uma tabela no SQLite e {{n_consultas}} consultas SQL comentadas respondem às perguntas (taxa por grupo, fatores, perfil de risco). Uma regressão logística feita com numpy olha os fatores juntos. Este painel é gerado pelo mesmo script, a partir dos resultados em CSV.</dd></div>
+      <div><dt>Cuidados</dt><dd><ul>
+        <li>Associação não é causa. A base mostra quem saiu, não por que saiu.</li>
+        <li>Sem custo de rotatividade: a base não traz custo de contratação nem de treinamento, então nenhum valor foi estimado. O único número de dinheiro é a fatia da folha de quem saiu ({{pct_folha_saiu}}).</li>
+        <li>A base não informa a moeda dos salários nem a unidade da distância.</li>
+        <li>Idade, gênero e estado civil ficaram fora dos fatores. Participação em ações também ficou fora, porque nesta base funciona como estado civil (todos os solteiros têm nível 0).</li>
+        <li>Faixas salariais: 4 grupos com o mesmo número de pessoas. Cargos e recortes pequenos oscilam mais.</li>
+      </ul></dd></div>
+    </dl>
+    <div class="botoes">
+      <a class="botao botao-principal" href="{{github}}">Ver o código no GitHub</a>
+      <a class="botao" href="{{github}}/tree/master/sql">Ver as consultas SQL</a>
+    </div>
+  </section>
+
+  <footer class="rodape">
+    <p>Luan Carvalho · <a href="https://carvalhoo3.github.io/">portfólio</a> · SQL (SQLite), Python (pandas, numpy, matplotlib), HTML</p>
+    <p>Dados: IBM HR Analytics (fictícios), ODbL 1.0 e DbCL 1.0</p>
+  </footer>
+</main>
+
+<div class="dica" id="dica" role="tooltip"></div>
+<script type="application/json" id="dados">/*DADOS*/null</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var MEDIA = D.media;
+
+  /* ---------- formatação ---------- */
+  function fmt(x, c) { c = c === undefined ? 1 : c;
+    return x.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }); }
+  function pct(x) { return fmt(x) + "%"; }
+  function inteiro(x) { return x.toLocaleString("pt-BR"); }
+  function r1(x) { return Math.round(x * 10) / 10; }
+  function taxa(s, n) { return n ? r1(100 * s / n) : 0; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = txt; return e; }
+  function versus(v, m) {
+    var d = r1(v - m);
+    if (d === 0) return "igual à média";
+    return fmt(Math.abs(d)) + (Math.abs(d) === 1 ? " ponto " : " pontos ") + (d > 0 ? "acima" : "abaixo") + " da média";
+  }
+
+  /* ---------- dica ao passar o mouse ou tocar ---------- */
+  var dica = document.getElementById("dica");
+  var dicas = new WeakMap();
+  function mostrar(alvo, x, y) {
+    var linhas = dicas.get(alvo); if (!linhas) return;
+    dica.replaceChildren();
+    linhas.forEach(function (l, i) { dica.appendChild(el(i === 0 ? "strong" : "span", i > 1 ? "fraca" : "", l)); });
+    var w = dica.offsetWidth, h = dica.offsetHeight;
+    var px = Math.min(Math.max(8, x + 14), window.innerWidth - w - 8);
+    var py = y - h - 14 < 8 ? y + 18 : y - h - 14;
+    dica.style.left = px + "px"; dica.style.top = py + "px";
+    dica.classList.add("visivel");
+  }
+  function esconder() { dica.classList.remove("visivel"); }
+  document.addEventListener("pointermove", function (ev) {
+    var alvo = ev.target.closest && ev.target.closest("[data-dica]");
+    if (alvo) mostrar(alvo, ev.clientX, ev.clientY); else esconder();
+  });
+  document.addEventListener("pointerdown", function (ev) {
+    var alvo = ev.target.closest && ev.target.closest("[data-dica]");
+    if (alvo) mostrar(alvo, ev.clientX, ev.clientY); else esconder();
+  });
+  window.addEventListener("scroll", esconder, { passive: true });
+  function comDica(e, linhas) { e.setAttribute("data-dica", ""); dicas.set(e, linhas); }
+
+  /* ---------- barras horizontais ---------- */
+  function barras(alvo, linhas, opc) {
+    var max = opc.max || Math.max(Math.max.apply(null, linhas.map(function (l) { return l.taxa; })), opc.media) * 1.12;
+    var lista = el("div", "barras");
+    lista.setAttribute("role", "list");
+    lista.setAttribute("aria-label", opc.titulo);
+    linhas.forEach(function (l) {
+      var li = el("div", "barra-linha");
+      li.setAttribute("role", "listitem");
+      if (l.taxa > opc.media) li.classList.add("acima");
+      if (l.n < 20) li.classList.add("pequeno");
+      var rot = el("span", "barra-rot");
+      rot.appendChild(el("span", "barra-nome", l.rot));
+      rot.appendChild(el("span", "barra-n", inteiro(l.s) + " de " + inteiro(l.n) + " saíram"));
+      var tr = el("span", "barra-trilho"); tr.setAttribute("aria-hidden", "true");
+      var b = el("span", "barra"); b.style.setProperty("--w", "0%");
+      var m = el("span", "barra-media"); m.style.left = (100 * opc.media / max) + "%";
+      tr.appendChild(b); tr.appendChild(m);
+      li.appendChild(rot); li.appendChild(tr); li.appendChild(el("span", "barra-val", pct(l.taxa)));
+      comDica(li, [pct(l.taxa) + " de saída", l.rot, inteiro(l.s) + " de " + inteiro(l.n) + " saíram; " + versus(l.taxa, opc.media) + " " + opc.nomeMedia]);
+      lista.appendChild(li);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { b.style.setProperty("--w", (100 * l.taxa / max) + "%"); }); });
+    });
+    alvo.replaceChildren(lista);
+  }
+
+  /* ---------- indicadores do topo: mini comparação ---------- */
+  document.querySelectorAll(".mini[data-valores]").forEach(function (m) {
+    var v = m.getAttribute("data-valores").split("|").map(function (t) { return parseFloat(t.replace(".", "").replace(",", ".")); });
+    var max = Math.max.apply(null, v);
+    v.forEach(function (x) { var s = el("span"); s.style.width = (100 * x / max) + "%"; m.appendChild(s); });
+  });
+
+  /* ---------- explorar por departamento e cargo ---------- */
+  var fDep = document.getElementById("f-dep"), fCargo = document.getElementById("f-cargo");
+  var limpar = document.getElementById("limpar");
+  var deps = [], porDep = {};
+  D.cubo.forEach(function (c) {
+    if (deps.indexOf(c[0]) < 0) deps.push(c[0]);
+    (porDep[c[0]] = porDep[c[0]] || []); if (porDep[c[0]].indexOf(c[1]) < 0) porDep[c[0]].push(c[1]);
+  });
+  deps.sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+  deps.forEach(function (d) { var o = el("option", "", d); o.value = d; fDep.appendChild(o); });
+  function preencherCargos() {
+    var atual = fCargo.value, lista = [];
+    (fDep.value ? porDep[fDep.value] : [].concat.apply([], deps.map(function (d) { return porDep[d]; })))
+      .forEach(function (c) { if (lista.indexOf(c) < 0) lista.push(c); });
+    lista.sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+    fCargo.replaceChildren(el("option", "", "Todos os cargos")); fCargo.firstChild.value = "";
+    lista.forEach(function (c) { var o = el("option", "", c); o.value = c; fCargo.appendChild(o); });
+    fCargo.value = lista.indexOf(atual) >= 0 ? atual : "";
+  }
+  preencherCargos();
+
+  var DIM = {
+    he: { titulo: "Taxa de saída por hora extra", grupos: [["Faz hora extra", function (c) { return c[3] === 1; }], ["Não faz hora extra", function (c) { return c[3] === 0; }]] },
+    tempo: { titulo: "Taxa de saída por tempo de empresa", grupos: D.rot_tempo.map(function (r, i) { return [r, function (c) { return c[2] === i + 1; }]; }) },
+    faixa: { titulo: "Taxa de saída por faixa salarial", grupos: D.rot_faixa.map(function (r, i) { return [r, function (c) { return c[4] === i + 1; }]; }) }
+  };
+  function soma(linhas) { var n = 0, s = 0; linhas.forEach(function (c) { n += c[5]; s += c[6]; }); return { n: n, s: s }; }
+
+  function atualizar() {
+    var paineis = document.getElementById("paineis");
+    paineis.classList.add("atualizando");
+    var dim = document.querySelector("input[name=dim]:checked").value;
+    var rec = D.cubo.filter(function (c) { return (!fDep.value || c[0] === fDep.value) && (!fCargo.value || c[1] === fCargo.value); });
+    var tot = soma(rec), media = taxa(tot.s, tot.n);
+    limpar.disabled = !fDep.value && !fCargo.value;
+    var nome = fCargo.value ? fCargo.value + (fDep.value ? " (" + fDep.value + ")" : "") : (fDep.value || "Empresa toda");
+
+    document.getElementById("r-n").textContent = inteiro(tot.n);
+    document.getElementById("r-s").textContent = inteiro(tot.s);
+    document.getElementById("r-taxa").textContent = pct(media);
+    document.getElementById("r-comp").textContent = (fDep.value || fCargo.value) ? versus(media, MEDIA) + " da empresa (" + pct(MEDIA) + ")" : "";
+
+    // painel 1: fator escolhido contra a média do recorte
+    var linhas = DIM[dim].grupos.map(function (g) { var t = soma(rec.filter(g[1])); return { rot: g[0], n: t.n, s: t.s, taxa: taxa(t.s, t.n) }; })
+      .filter(function (l) { return l.n > 0; });
+    var r1el = document.getElementById("p1-resposta");
+    if (!tot.s) { r1el.textContent = nome + ": nenhuma saída neste recorte, então não há grupo acima da média."; }
+    else {
+      var maior = linhas.slice().sort(function (a, b) { return b.taxa - a.taxa; })[0];
+      r1el.textContent = nome + ". Maior taxa: " + maior.rot + ", com " + pct(maior.taxa) +
+        ". A média do recorte é " + pct(media) + "." + (maior.n < 20 ? " Esse grupo tem menos de 20 pessoas: leia com cuidado." : "");
+    }
+    barras(document.getElementById("g-fator"), linhas, { media: media, titulo: DIM[dim].titulo + ", " + nome, nomeMedia: "do recorte", max: Math.max(60, media * 1.2) });
+
+    // painel 2: número de fatores de risco
+    var porF = [0, 1, 2, 3].map(function (k) {
+      var t = soma(rec.filter(function (c) { return (c[2] === 1 ? 1 : 0) + c[3] + (c[4] === 1 ? 1 : 0) === k; }));
+      return { k: k, rot: k === 0 ? "Nenhum fator" : k === 1 ? "1 fator" : k + " fatores", n: t.n, s: t.s, taxa: taxa(t.s, t.n) };
+    });
+    var visiveis = porF.filter(function (l) { return l.n > 0; });
+    barras(document.getElementById("g-risco"), visiveis, { media: media, titulo: "Taxa de saída pelo número de fatores, " + nome, nomeMedia: "do recorte", max: 100 });
+    var r2el = document.getElementById("p2-resposta"), partes = document.getElementById("g-partes");
+    partes.replaceChildren();
+    if (!tot.s) {
+      r2el.textContent = nome + ": nenhuma saída neste recorte.";
+    } else {
+      var pessoas2 = taxa(porF[2].n + porF[3].n, tot.n), saidas2 = taxa(porF[2].s + porF[3].s, tot.s);
+      r2el.textContent = "Quem tem 2 ou 3 fatores é " + pct(pessoas2) + " das pessoas e concentra " + pct(saidas2) + " das saídas.";
+      [["Pessoas", "n", tot.n], ["Saídas", "s", tot.s]].forEach(function (lin) {
+        var linha = el("div", "partes-linha");
+        linha.appendChild(el("span", "partes-nome", lin[0]));
+        var barra = el("div", "partes-barra");
+        barra.setAttribute("role", "img");
+        barra.setAttribute("aria-label", lin[0] + " por número de fatores: " + porF.map(function (l) { return l.rot + " " + pct(taxa(l[lin[1]], lin[2])); }).join(", "));
+        porF.forEach(function (l) {
+          var v = l[lin[1]]; if (!v) return;
+          var p = taxa(v, lin[2]);
+          var parte = el("span", "parte f" + l.k, pct(p));
+          parte.style.flex = v + " 1 0";
+          comDica(parte, [pct(p) + " " + (lin[1] === "n" ? "das pessoas" : "das saídas"), l.rot, inteiro(v) + (lin[1] === "n" ? " pessoas" : " saídas")]);
+          barra.appendChild(parte);
+        });
+        linha.appendChild(barra);
+        partes.appendChild(linha);
+      });
+    }
+    ajustarRotulos();
+    requestAnimationFrame(function () { paineis.classList.remove("atualizando"); });
+  }
+  // Rótulo dentro da parte só quando cabe; senão o valor fica na dica e no texto acima.
+  function ajustarRotulos() {
+    document.querySelectorAll(".parte").forEach(function (p) {
+      if (!p.dataset.rotulo) p.dataset.rotulo = p.textContent;
+      p.textContent = p.dataset.rotulo;
+      if (p.scrollWidth > p.clientWidth) p.textContent = "";
+    });
+  }
+  window.addEventListener("resize", ajustarRotulos);
+  fDep.addEventListener("change", function () { preencherCargos(); atualizar(); });
+  fCargo.addEventListener("change", atualizar);
+  document.querySelectorAll("input[name=dim]").forEach(function (r) { r.addEventListener("change", atualizar); });
+  limpar.addEventListener("click", function () { fDep.value = ""; preencherCargos(); fCargo.value = ""; atualizar(); fDep.focus(); });
+  atualizar();
+
+  /* ---------- achado 1: departamento e cargo ---------- */
+  function comTitulo(alvo, titulo, desenhar) {
+    var t = el("p", "grafico-titulo", titulo); var corpo = el("div");
+    alvo.replaceChildren(t, corpo); desenhar(corpo);
+  }
+  comTitulo(document.getElementById("g-dep"), "Por departamento", function (c) {
+    barras(c, D.dep, { media: MEDIA, titulo: "Taxa de saída por departamento", nomeMedia: "da empresa", max: 45 }); });
+  comTitulo(document.getElementById("g-cargo"), "Por cargo", function (c) {
+    barras(c, D.cargo, { media: MEDIA, titulo: "Taxa de saída por cargo", nomeMedia: "da empresa", max: 45 }); });
+
+  /* ---------- achado 2: pontos ligados (quem tem o fator x resto) ---------- */
+  function eixo(ticks, pos, rotulo) {
+    var e = el("div", "eixo"); e.setAttribute("aria-hidden", "true");
+    ticks.forEach(function (t) { var s = el("span", "", rotulo(t)); s.style.left = pos(t) + "%"; e.appendChild(s); });
+    return e;
+  }
+  function fatores() {
+    var pequenos = document.getElementById("mostrar-pequenos").checked;
+    var lista = D.fatores.filter(function (f) { return pequenos || f.relevante; });
+    var max = 40, pos = function (v) { return 100 * v / max; };
+    var caixa = el("div");
+    var cab = el("div", "barra-linha"); cab.setAttribute("aria-hidden", "true");
+    cab.appendChild(el("span", "barra-rot")); var ce = eixo([0, 10, 20, 30, 40], pos, function (t) { return t + "%"; });
+    ce.style.gridArea = "trilho"; cab.appendChild(ce); cab.appendChild(el("span", "barra-val"));
+    var grade = el("div", "barras pontos"); grade.setAttribute("role", "list");
+    grade.setAttribute("aria-label", "Taxa de saída de quem tem cada fator e do resto da empresa");
+    lista.forEach(function (f) {
+      var li = el("div", "barra-linha"); li.setAttribute("role", "listitem");
+      var rot = el("span", "barra-rot"); var nm = el("span", "barra-nome", f.fator);
+      if (!f.relevante) nm.appendChild(el("span", "tag", "grupo pequeno"));
+      rot.appendChild(nm);
+      rot.appendChild(el("span", "barra-n", "resto: " + pct(f.sem) + " · " + inteiro(f.n) + " pessoas"));
+      var tr = el("span", "barra-trilho"); tr.setAttribute("aria-hidden", "true");
+      [10, 20, 30].forEach(function (g) { var gl = el("span", "grade-eixo"); gl.style.left = pos(g) + "%"; tr.appendChild(gl); });
+      var a = Math.min(f.com, f.sem), b = Math.max(f.com, f.sem);
+      var liga = el("span", "liga"); liga.style.left = pos(a) + "%"; liga.style.width = (pos(b) - pos(a)) + "%";
+      var p1 = el("span", "pt resto"); p1.style.left = pos(f.sem) + "%";
+      var p2 = el("span", "pt" + (f.dif > 0 ? "" : " fraco")); p2.style.left = pos(f.com) + "%";
+      tr.appendChild(liga); tr.appendChild(p1); tr.appendChild(p2);
+      li.appendChild(rot); li.appendChild(tr); li.appendChild(el("span", "barra-val", pct(f.com)));
+      comDica(li, [pct(f.com) + " de saída com o fator", f.fator,
+        "Resto da empresa: " + pct(f.sem) + " · diferença de " + fmt(f.dif) + " pontos (" + fmt(f.vezes) + " vezes)",
+        inteiro(f.n) + " pessoas, " + pct(f.pct) + " da empresa"]);
+      grade.appendChild(li);
+    });
+    caixa.appendChild(cab); caixa.appendChild(grade);
+    document.getElementById("g-fatores").replaceChildren(caixa);
+  }
+  document.getElementById("mostrar-pequenos").addEventListener("change", fatores);
+  fatores();
+
+  /* ---------- achado 3: satisfação e distância ---------- */
+  var opcoesSat = D.sat.map(function (s) { return [s.pergunta, s.linhas]; });
+  opcoesSat.push(["Distância de casa", D.dist]);
+  var satCaixa = document.getElementById("sat-opcoes");
+  opcoesSat.forEach(function (o, i) {
+    var l = el("label"); var inp = el("input"); inp.type = "radio"; inp.name = "sat"; inp.value = i; if (i === 1) inp.checked = true;
+    l.appendChild(inp); l.appendChild(el("span", "", o[0])); satCaixa.appendChild(l);
+    inp.addEventListener("change", desenharSat);
+  });
+  function desenharSat() {
+    var i = +document.querySelector("input[name=sat]:checked").value;
+    barras(document.getElementById("g-sat"), opcoesSat[i][1], { media: MEDIA, titulo: "Taxa de saída: " + opcoesSat[i][0], nomeMedia: "da empresa", max: 40 });
+  }
+  desenharSat();
+
+  /* ---------- achado 4: regressão (escala log) ---------- */
+  (function () {
+    var lo = Math.log(0.8), hi = Math.log(8), pos = function (v) { return 100 * (Math.log(v) - lo) / (hi - lo); };
+    var caixa = el("div");
+    var cab = el("div", "barra-linha"); cab.setAttribute("aria-hidden", "true");
+    cab.appendChild(el("span", "barra-rot")); var ce = eixo([1, 2, 4, 8], pos, function (t) { return t + "x"; });
+    ce.style.gridArea = "trilho"; cab.appendChild(ce); cab.appendChild(el("span", "barra-val"));
+    var grade = el("div", "barras pontos"); grade.setAttribute("role", "list");
+    grade.setAttribute("aria-label", "Razão de chances de cada fator na regressão logística");
+    D.regressao.forEach(function (g) {
+      var li = el("div", "barra-linha"); li.setAttribute("role", "listitem");
+      var rot = el("span", "barra-rot"); rot.appendChild(el("span", "barra-nome", g.fator));
+      rot.appendChild(el("span", "barra-n", "intervalo de " + fmt(g.min, 2) + " a " + fmt(g.max, 2)));
+      var tr = el("span", "barra-trilho"); tr.setAttribute("aria-hidden", "true");
+      [2, 4].forEach(function (v) { var gl = el("span", "grade-eixo"); gl.style.left = pos(v) + "%"; tr.appendChild(gl); });
+      var ref = el("span", "ref"); ref.style.left = pos(1) + "%"; tr.appendChild(ref);
+      var ic = el("span", "liga"); ic.style.left = pos(g.min) + "%"; ic.style.width = (pos(g.max) - pos(g.min)) + "%";
+      ic.style.background = "var(--cobalto)"; ic.style.height = "2px"; ic.style.marginTop = "-1px";
+      var p = el("span", "pt" + (g.p < 0.05 && g.or > 1 ? "" : " fraco")); p.style.left = pos(g.or) + "%";
+      tr.appendChild(ic); tr.appendChild(p);
+      li.appendChild(rot); li.appendChild(tr); li.appendChild(el("span", "barra-val", fmt(g.or, 2)));
+      comDica(li, ["Chances " + fmt(g.or, 2) + " vezes maiores", g.fator,
+        "Intervalo de 95%: " + fmt(g.min, 2) + " a " + fmt(g.max, 2),
+        "p-valor " + (g.p < 0.001 ? "menor que 0,001" : fmt(g.p, 3))]);
+      grade.appendChild(li);
+    });
+    caixa.appendChild(cab); caixa.appendChild(grade);
+    document.getElementById("g-reg").replaceChildren(caixa);
+  })();
+
+  /* ---------- tabelas ordenáveis ---------- */
+  document.querySelectorAll("table.ordenavel").forEach(function (tab) {
+    var ths = tab.querySelectorAll("thead th");
+    ths.forEach(function (th, i) {
+      var bt = el("button", "", th.textContent); bt.type = "button";
+      th.replaceChildren(bt);
+      bt.addEventListener("click", function () {
+        var desc = th.getAttribute("aria-sort") !== "descending";
+        ths.forEach(function (o) { o.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", desc ? "descending" : "ascending");
+        var corpo = tab.tBodies[0];
+        Array.prototype.slice.call(corpo.rows).sort(function (a, b) {
+          var ca = a.cells[i], cb = b.cells[i], r;
+          if (ca.hasAttribute("data-v")) r = parseFloat(ca.getAttribute("data-v")) - parseFloat(cb.getAttribute("data-v"));
+          else r = ca.textContent.localeCompare(cb.textContent, "pt-BR");
+          return desc ? -r : r;
+        }).forEach(function (row) { corpo.appendChild(row); });
+      });
+    });
+  });
+  document.querySelectorAll(".tabela-caixa-externa .tabela-caixa").forEach(function (c) { c.classList.add("aberta"); });
+})();
+</script>
+</body>
+</html>

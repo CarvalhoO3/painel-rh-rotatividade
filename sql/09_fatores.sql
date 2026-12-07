@@ -5,13 +5,14 @@
 --   vezes_maior  = taxa do grupo com o fator / taxa do resto
 -- Só entram fatores ligados ao trabalho, que o RH consegue acompanhar.
 -- Idade, gênero e estado civil ficam de fora de propósito.
+-- Participação em ações também fica de fora: nesta base ela funciona como
+-- estado civil (todos os solteiros têm nível 0).
 -- grupo_relevante = 1 quando o grupo tem pelo menos 10% dos funcionários,
 -- para um grupo pequeno não liderar o ranking por acaso.
 WITH marcas AS (
     SELECT saiu, 'Faz hora extra' AS fator, CASE WHEN hora_extra = 'Yes' THEN 1 ELSE 0 END AS tem FROM base
     UNION ALL SELECT saiu, 'Menos de 2 anos de empresa', CASE WHEN anos_empresa < 2 THEN 1 ELSE 0 END FROM base
     UNION ALL SELECT saiu, 'Faixa salarial mais baixa (25% que ganham menos)', CASE WHEN faixa_salarial = 1 THEN 1 ELSE 0 END FROM base
-    UNION ALL SELECT saiu, 'Sem participação em ações', CASE WHEN nivel_acoes = 0 THEN 1 ELSE 0 END FROM base
     UNION ALL SELECT saiu, 'Viaja com frequência', CASE WHEN viagens = 'Travel_Frequently' THEN 1 ELSE 0 END FROM base
     UNION ALL SELECT saiu, 'Satisfação baixa com o ambiente', CASE WHEN satisf_ambiente = 1 THEN 1 ELSE 0 END FROM base
     UNION ALL SELECT saiu, 'Satisfação baixa com o trabalho', CASE WHEN satisf_trabalho = 1 THEN 1 ELSE 0 END FROM base

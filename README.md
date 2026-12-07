@@ -28,7 +28,7 @@ Se eu fosse analista de dados do RH, o que levaria para a reunião sobre saída 
 
 1. **Conferência dos dados:** o script confere número de linhas, campos vazios (nenhum), funcionários repetidos (nenhum) e colunas sem variação.
 2. **Banco SQLite:** o CSV vira a tabela `funcionarios`, e a visão `base` (em [`sql/00_base.sql`](sql/00_base.sql)) renomeia as colunas e cria as faixas salariais.
-3. **11 consultas SQL comentadas** na pasta [`sql/`](sql/):
+3. **12 consultas SQL comentadas** na pasta [`sql/`](sql/):
    - `01_taxa_geral.sql`: quantos saíram e a fatia deles na folha
    - `02_departamento.sql` e `03_cargo.sql`: taxa de saída por área e por cargo
    - `04_faixa_salarial.sql`: taxa por faixa de salário (4 grupos do mesmo tamanho)
@@ -37,8 +37,9 @@ Se eu fosse analista de dados do RH, o que levaria para a reunião sobre saída 
    - `09_fatores.sql`: compara a taxa de quem tem cada fator com a do resto da empresa
    - `10_perfil_risco.sql`: taxa pelo número de fatores de risco que a pessoa tem
    - `11_salario_tempo.sql`: salário médio de quem tem menos de 2 anos de empresa e do resto
+   - `13_recortes_painel.sql`: contagens por departamento, cargo e pelos 3 fatores, usadas pelos filtros do painel (o script confere se os totais batem com as consultas 04, 05, 07 e 10)
 4. **Regressão logística** feita no `analise.py` com numpy (sem biblioteca extra), para ver os fatores juntos.
-5. **Gráficos** em [`graficos/`](graficos/) e **painel** de uma página: [`painel.html`](painel.html), que abre direto no navegador e funciona no celular.
+5. **Gráficos** em [`graficos/`](graficos/) e **painel** de uma página: [`painel.html`](painel.html), que abre direto no navegador e funciona no celular. O visual fica em [`modelo/painel.html`](modelo/painel.html) e o script preenche com os dados de `resultados/`. Os gráficos do painel são desenhados no navegador, sem biblioteca externa, com filtro por departamento e cargo, dica ao passar o mouse e tabelas ordenáveis. Sem JavaScript, o painel mostra os PNG.
 6. Os resultados de cada consulta ficam em CSV na pasta [`resultados/`](resultados/).
 
 ### Como escolhi os 3 fatores
@@ -49,7 +50,7 @@ Cada fator divide a empresa em dois grupos: quem tem e quem não tem. Comparo a 
 
 Vários fatores andam juntos. Quem tem menos de 2 anos de empresa ganha em média 4.565 por mês, contra 6.835 do resto, e 52,1% dessas pessoas estão na faixa salarial mais baixa ([`sql/11_salario_tempo.sql`](sql/11_salario_tempo.sql)). A comparação simples não separa um fator do outro. A regressão logística olha todos ao mesmo tempo e estima quanto as **chances** de saída mudam junto com cada fator quando os outros ficam iguais. Razão de chances 2 quer dizer chances duas vezes maiores.
 
-O que ela **não** prova: que o fator causa a saída. Ela mostra associação numa base fictícia, e foi medida na própria base, sem teste em dados novos (AUC 0,82 nos mesmos dados, o que tende a ser otimista).
+O que ela **não** prova: que o fator causa a saída. Ela mostra associação numa base fictícia, e foi medida na própria base, sem teste em dados novos (AUC 0,80 nos mesmos dados, o que tende a ser otimista).
 
 ![Regressão logística](graficos/regressao.png)
 
@@ -59,7 +60,7 @@ O que ela **não** prova: que o fator causa a saída. Ela mostra associação nu
 - **Distância de casa** não tem unidade na base (km ou milhas). Uso só as faixas.
 - **Faixas salariais** são 4 grupos com o mesmo número de pessoas. Salários iguais na fronteira podem cair em faixas vizinhas.
 - **Idade, gênero e estado civil** ficaram fora dos fatores. Não devem ser usados para decidir sobre pessoas.
-- **Sem participação em ações** se confunde com estado civil nesta base: todos os solteiros têm nível 0 de ações. Não use esse fator sozinho para decidir sobre pessoas.
+- **Participação em ações** ficou fora dos fatores e da regressão: nesta base ela funciona como estado civil (todos os solteiros têm nível 0 de ações).
 - Cargos pequenos oscilam mais. As tabelas mostram quantas pessoas há em cada grupo.
 
 ## Conclusões
@@ -70,7 +71,7 @@ Números gerados pelo `analise.py` (também em [`resultados/conclusoes.md`](resu
 1. Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.
 2. Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.
 3. Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).
-4. Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,90 vezes maiores; quem tem menos de 2 anos de empresa, 3,20 vezes; a faixa salarial mais baixa, 3,32 vezes.
+4. Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.
 5. Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).
 6. Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram. Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.
 <!-- CONCLUSOES:FIM -->
@@ -121,4 +122,4 @@ O comando gera `graficos/`, `resultados/` e `painel.html`.
 
 ## Ferramentas
 
-SQL (SQLite), Python, pandas, numpy, matplotlib, HTML/CSS.
+SQL (SQLite), Python, pandas, numpy, matplotlib, HTML/CSS/JavaScript.

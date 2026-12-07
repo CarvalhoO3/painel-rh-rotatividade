@@ -7,13 +7,15 @@ O que faz:
 2. Roda as consultas da pasta sql/ e salva cada resultado em resultados/.
 3. Ajusta uma regressão logística simples (numpy) para ver os fatores juntos.
 4. Gera os gráficos em graficos/.
-5. Escreve resultados/numeros.json, resultados/conclusoes.md e painel.html.
+5. Escreve resultados/numeros.json, resultados/conclusoes.md e painel.html
+   (o visual do painel fica em modelo/painel.html; o script preenche com os dados).
 
 Como rodar:  python -I analise.py
 """
 import html
 import json
 import math
+import re
 import sqlite3
 from pathlib import Path
 
@@ -32,8 +34,8 @@ GRAFICOS = PASTA / "graficos"
 RESULTADOS = PASTA / "resultados"
 ARQUIVO = "WA_Fn-UseC_-HR-Employee-Attrition.csv"
 
-AZUL = "#257de0"      # grupos na média da empresa ou abaixo
-LARANJA = "#e2622b"   # grupos acima da média da empresa
+NEUTRO = "#6f788a"    # grupos na média da empresa ou abaixo (mesmas cores do painel)
+DESTAQUE = "#2b45d8"  # grupos acima da média da empresa
 CINZA = "#6b7785"
 GRADE = "#e6e9ed"
 
@@ -122,7 +124,8 @@ def rodar_consultas(con):
             df["cargo"] = df["cargo"].map(CARGOS)
         df.to_csv(RESULTADOS / f"{arquivo.stem}.csv", index=False, encoding="utf-8-sig")
         r[arquivo.stem] = df
-        print(f"\n{arquivo.name}\n{df.to_string(index=False)}")
+        texto = df.to_string(index=False) if len(df) <= 30 else f"{len(df)} linhas (usadas pelos filtros do painel)"
+        print(f"\n{arquivo.name}\n{texto}")
     return r
 
 
@@ -140,7 +143,6 @@ def regressao_logistica(con):
         "Faz hora extra": b["hora_extra"].eq("Yes"),
         "Menos de 2 anos de empresa": b["anos_empresa"] < 2,
         "Faixa salarial mais baixa (25% que ganham menos)": b["faixa_salarial"] == 1,
-        "Sem participação em ações": b["nivel_acoes"] == 0,
         "Viaja com frequência": b["viagens"].eq("Travel_Frequently"),
         "Satisfação baixa com o ambiente": b["satisf_ambiente"] == 1,
         "Satisfação baixa com o trabalho": b["satisf_trabalho"] == 1,
@@ -188,7 +190,7 @@ def regressao_logistica(con):
 
 def salvar(fig, nome):
     fig.tight_layout()
-    fig.savefig(GRAFICOS / nome, dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(GRAFICOS / nome, dpi=150, bbox_inches="tight", facecolor="#f7f8f5")
     plt.close(fig)
 
 
@@ -197,9 +199,9 @@ def barras(ax, nomes, taxas, media, titulo, detalhes=None, destaque=None, xmax=N
     nomes, taxas = list(nomes)[::-1], list(taxas)[::-1]
     detalhes = list(detalhes)[::-1] if detalhes is not None else [""] * len(nomes)
     if destaque is None:
-        cores = [LARANJA if t > media else AZUL for t in taxas]
+        cores = [DESTAQUE if t > media else NEUTRO for t in taxas]
     else:
-        cores = [LARANJA if n in destaque else AZUL for n in nomes]
+        cores = [DESTAQUE if n in destaque else NEUTRO for n in nomes]
     ax.barh(nomes, taxas, color=cores, height=0.62)
     for y, (t, d) in enumerate(zip(taxas, detalhes)):
         ax.text(t, y, f"  {pct(t)}{d}", va="center", fontsize=10)
@@ -221,7 +223,7 @@ def grafico_fatores(df, media, top3):
     barras(ax, df["fator"], df["taxa_com_fator_pct"], media,
            "Taxa de saída de quem tem cada fator", detalhes, destaque=set(top3))
     ax.set_xlim(0, df["taxa_com_fator_pct"].max() * 2.0)
-    fig.text(0.01, -0.02, "Ordem: maior diferença em relação ao resto da empresa primeiro. Laranja: os 3 primeiros. "
+    fig.text(0.01, -0.02, "Ordem: maior diferença em relação ao resto da empresa primeiro. Azul: os 3 primeiros. "
              "Só grupos com pelo menos 10% dos funcionários.", fontsize=9, color=CINZA)
     salvar(fig, "fatores.png")
 
@@ -272,7 +274,7 @@ def grafico_regressao(df):
     df = df.iloc[::-1]
     fig, ax = plt.subplots(figsize=(9, 5.2))
     y = np.arange(len(df))
-    cores = [LARANJA if p < 0.05 and o > 1 else AZUL if p < 0.05 else CINZA
+    cores = [DESTAQUE if p < 0.05 and o > 1 else NEUTRO if p < 0.05 else CINZA
              for p, o in zip(df["p_valor"], df["razao_de_chances"])]
     ax.hlines(y, df["ic95_inferior"], df["ic95_superior"], color=cores, linewidth=2)
     ax.scatter(df["razao_de_chances"], y, color=cores, s=50, zorder=3)
@@ -405,244 +407,147 @@ def calcular_numeros(r, reg, auc):
 
 
 # ---------- 5. painel ----------
+# O visual fica em modelo/painel.html. Aqui o script só junta os dados
+# (todos tirados de resultados/) e preenche o modelo.
 
-def html_barras(linhas, media, escala, destaque=None):
-    """linhas: lista de (rótulo, taxa, texto da dica)."""
-    escala = max(escala, max(taxa for _, taxa, _ in linhas) * 1.05)
-    partes = []
-    for rotulo, taxa, dica in linhas:
-        if destaque is None:
-            acima = taxa > media
-        else:
-            acima = rotulo in destaque
-        classe = "barra acima" if acima else "barra"
-        largura = 100 * taxa / escala
-        partes.append(
-            f'<div class="linha" title="{html.escape(dica)}">'
-            f'<span class="rot">{html.escape(rotulo)}</span>'
-            f'<span class="trilho"><span class="{classe}" style="width:{largura:.1f}%"></span>'
-            f'<span class="media" style="left:{100 * media / escala:.1f}%"></span></span>'
-            f'<span class="val">{pct(taxa)}</span></div>')
-    return "\n".join(partes)
+GITHUB = "https://github.com/CarvalhoO3/painel-rh-rotatividade"
 
 
-def cartao(titulo, corpo, nota=""):
-    nota = f'<p class="nota">{nota}</p>' if nota else ""
-    return f'<section class="cartao"><h3>{titulo}</h3>{corpo}{nota}</section>'
+def conferir_recortes(r):
+    """A consulta 13 alimenta os filtros do painel: os totais dela precisam
+    bater com as consultas 04, 05, 07 e 10, senão o painel mostraria outro número."""
+    c = r["13_recortes_painel"].copy()
+    c["fatores"] = (c["tempo_ordem"] == 1).astype(int) + c["hora_extra"] + (c["faixa_salarial"] == 1).astype(int)
+    pares = [
+        ("tempo_ordem", r["07_tempo_empresa"].set_index("ordem")),
+        ("faixa_salarial", r["04_faixa_salarial"].set_index("faixa_salarial")),
+        ("fatores", r["10_perfil_risco"].set_index("fatores")),
+        ("hora_extra", r["05_hora_extra"].assign(
+            hora_extra=lambda d: d["grupo"].eq("Faz hora extra").astype(int)).set_index("hora_extra")),
+    ]
+    for coluna, esperado in pares:
+        soma = c.groupby(coluna)[["funcionarios", "sairam"]].sum()
+        if not soma.equals(esperado.loc[soma.index, ["funcionarios", "sairam"]].astype(soma.dtypes.to_dict())):
+            raise SystemExit(f"A consulta 13 não bate com as outras no recorte '{coluna}'.")
+    print("\nConsulta 13 confere com as consultas 04, 05, 07 e 10.")
 
 
-def tabela_html(df, colunas, cabecalhos):
-    cab = "".join(f"<th>{c}</th>" for c in cabecalhos)
-    corpo = []
+def tabela(df, colunas, titulo):
+    """Tabela ordenável. colunas: (coluna, cabeçalho, casas decimais ou None para texto)."""
+    cab = "".join(
+        f'<th scope="col"{" class=num" if casas is not None else ""}>{html.escape(nome)}</th>'
+        for _, nome, casas in colunas)
+    linhas = []
     for _, lin in df.iterrows():
         cel = []
-        for c in colunas:
-            v = lin[c]
-            if isinstance(v, float):
-                v = br(v, 2 if c in ("razao_de_chances", "ic95_inferior", "ic95_superior") else 1)
-                if c == "p_valor":
-                    v = "< 0,001" if lin[c] < 0.001 else br(lin[c], 3)
-            cel.append(f"<td>{html.escape(str(v))}</td>")
-        corpo.append("<tr>" + "".join(cel) + "</tr>")
-    return f'<div class="rolagem"><table><thead><tr>{cab}</tr></thead><tbody>{"".join(corpo)}</tbody></table></div>'
+        for col, _, casas in colunas:
+            v = lin[col]
+            if casas is None:
+                cel.append(f"<td>{html.escape(str(v))}</td>")
+                continue
+            texto = br(v, casas)
+            if col == "p_valor":
+                texto = "< 0,001" if v < 0.001 else br(v, 3)
+            cel.append(f'<td class="num" data-v="{float(v)}">{texto}</td>')
+        linhas.append("<tr>" + "".join(cel) + "</tr>")
+    return (f'<div class="tabela-caixa" tabindex="0" role="region" aria-label="{html.escape(titulo)}">'
+            f'<table class="ordenavel"><caption>{html.escape(titulo)}</caption>'
+            f'<thead><tr>{cab}</tr></thead><tbody>{"".join(linhas)}</tbody></table></div>')
+
+
+def dados_painel(r, reg, top3):
+    def linhas(df, rotulos):
+        return [{"rot": rot, "n": int(lin["funcionarios"]), "s": int(lin["sairam"]),
+                 "taxa": float(lin["taxa_saida_pct"])}
+                for rot, (_, lin) in zip(rotulos, df.iterrows())]
+
+    fx = r["04_faixa_salarial"]
+    rot_faixa = [f"Faixa {f}: {br(a, 0)} a {br(b, 0)}" for f, a, b in
+                 zip(fx["faixa_salarial"], fx["salario_min"], fx["salario_max"])]
+    te = r["07_tempo_empresa"]
+    sat = r["08_satisfacao"]
+    notas = {1: "Nota 1 (baixa)", 2: "Nota 2", 3: "Nota 3", 4: "Nota 4 (alta)"}
+    cubo = r["13_recortes_painel"]
+    return {
+        "media": float(r["01_taxa_geral"].iloc[0]["taxa_saida_pct"]),
+        "dep": linhas(r["02_departamento"], r["02_departamento"]["departamento"]),
+        "cargo": linhas(r["03_cargo"], r["03_cargo"]["cargo"]),
+        "tempo": linhas(te, te["tempo_empresa"]),
+        "faixa": linhas(fx, rot_faixa),
+        "he": linhas(r["05_hora_extra"], r["05_hora_extra"]["grupo"]),
+        "dist": linhas(r["06_distancia_casa"], r["06_distancia_casa"]["faixa_distancia"]),
+        "sat": [{"pergunta": p, "linhas": linhas(sat[sat["pergunta"] == p],
+                                                 [notas[n] for n in sat[sat["pergunta"] == p]["nota"]])}
+                for p in dict.fromkeys(sat["pergunta"])],
+        "fatores": [{"fator": f["fator"], "n": int(f["funcionarios_com_fator"]),
+                     "pct": float(f["pct_funcionarios"]), "com": float(f["taxa_com_fator_pct"]),
+                     "sem": float(f["taxa_sem_fator_pct"]), "dif": float(f["diferenca_pp"]),
+                     "vezes": float(f["vezes_maior"]), "relevante": bool(f["grupo_relevante"]),
+                     "top": f["fator"] in top3}
+                    for _, f in r["09_fatores"].iterrows()],
+        "regressao": [{"fator": g["fator"], "or": float(g["razao_de_chances"]),
+                       "min": float(g["ic95_inferior"]), "max": float(g["ic95_superior"]),
+                       "p": float(g["p_valor"])} for _, g in reg.iterrows()],
+        "rot_tempo": list(te["tempo_empresa"]),
+        "rot_faixa": rot_faixa,
+        "cubo": [[c["departamento"], c["cargo"], int(c["tempo_ordem"]), int(c["hora_extra"]),
+                  int(c["faixa_salarial"]), int(c["funcionarios"]), int(c["sairam"])]
+                 for _, c in cubo.iterrows()],
+    }
 
 
 def gerar_painel(r, reg, t, conclusoes, recomendacoes, top3):
-    media = float(r["01_taxa_geral"].iloc[0]["taxa_saida_pct"])
-    esc = 50.0
-
-    def lin(df, col_rotulo, rotulos=None):
-        out = []
-        for i, row in df.reset_index(drop=True).iterrows():
-            rot = rotulos[i] if rotulos else str(row[col_rotulo])
-            out.append((rot, float(row["taxa_saida_pct"]),
-                        f"{int(row['sairam'])} de {int(row['funcionarios'])} saíram"))
-        return out
-
-    fx = r["04_faixa_salarial"]
-    faixas = [f"Faixa {f} ({br(a, 0)} a {br(b, 0)})" for f, a, b in
-              zip(fx["faixa_salarial"], fx["salario_min"], fx["salario_max"])]
-    sat = r["08_satisfacao"]
-    blocos_sat = []
-    for perg in dict.fromkeys(sat["pergunta"]):
-        parte = sat[sat["pergunta"] == perg]
-        rot = [f"Nota {n}" + (" (baixa)" if n == 1 else " (alta)" if n == 4 else "") for n in parte["nota"]]
-        blocos_sat.append(f'<h4>{perg}</h4>' + html_barras(lin(parte, "nota", rot), media, esc))
-    per = r["10_perfil_risco"]
-    fat = r["09_fatores"]
-    fat_rel = fat[fat["grupo_relevante"] == 1]
-    fat_linhas = [(f, tx, f"Resto da empresa: {pct(s)}. {n} pessoas ({br(p)}% da empresa)")
-                  for f, tx, s, n, p in zip(fat_rel["fator"], fat_rel["taxa_com_fator_pct"],
-                                            fat_rel["taxa_sem_fator_pct"],
-                                            fat_rel["funcionarios_com_fator"], fat_rel["pct_funcionarios"])]
-
-    cartoes = [
-        cartao("Departamento", html_barras(lin(r["02_departamento"], "departamento"), media, esc)),
-        cartao("Cargo", html_barras(lin(r["03_cargo"], "cargo"), media, esc),
-               "Cargos com poucas pessoas oscilam mais. Passe o mouse para ver quantas."),
-        cartao("Faixa salarial (salário mensal)", html_barras(lin(fx, "", faixas), media, esc),
-               "4 grupos do mesmo tamanho. A base não informa a moeda."),
-        cartao("Hora extra", html_barras(lin(r["05_hora_extra"], "grupo"), media, esc)),
-        cartao("Distância de casa", html_barras(lin(r["06_distancia_casa"], "faixa_distancia"), media, esc),
-               "A base não informa se a distância é em km ou milhas."),
-        cartao("Tempo de empresa", html_barras(lin(r["07_tempo_empresa"], "tempo_empresa"), media, esc)),
-        cartao("Satisfação (pesquisa interna, nota de 1 a 4)", "".join(blocos_sat)),
-        cartao("Perfil de risco", html_barras(lin(per, "", [f"{f} de 3 fatores" for f in per["fatores"]]),
-                                              media, esc),
-               "Fatores: menos de 2 anos de empresa, hora extra e faixa salarial mais baixa."),
-    ]
-
+    conferir_recortes(r)
+    topo_reg = reg.iloc[0]
+    reg_i = reg.set_index("fator")
+    if not all(reg_i.loc[f, "razao_de_chances"] > 1 and reg_i.loc[f, "p_valor"] < 0.05 for f in top3):
+        raise SystemExit("Algum dos 3 fatores do topo não ficou acima de 1 na regressão: revise o texto do painel.")
     v = {k: html.escape(str(x)) for k, x in t.items()}
-    li = lambda itens: "".join(f"<li>{html.escape(i)}</li>" for i in itens)
-    pagina = f"""<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel de RH: rotatividade de funcionários</title>
-<style>
-  :root {{
-    --fundo: #f2f4f7; --cartao: #ffffff; --texto: #1b2430; --texto2: #5b6878;
-    --linha: #e3e7ec; --trilho: #eef1f5; --azul: #257de0; --laranja: #e2622b; --media: #6b7785;
-  }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --fundo: #12161c; --cartao: #1b2129; --texto: #e9edf2; --texto2: #9aa6b4;
-             --linha: #2c3440; --trilho: #262e38; --azul: #338ced; --laranja: #e76624; --media: #9aa6b4; }}
-  }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin: 0; background: var(--fundo); color: var(--texto);
-         font-family: "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.45; }}
-  .pagina {{ max-width: 1180px; margin: 0 auto; padding: 28px 20px 24px; }}
-  header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-           gap: 12px; border-bottom: 3px solid var(--azul); padding-bottom: 16px; margin-bottom: 20px; }}
-  .rotulo {{ font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto2); }}
-  h1 {{ margin: 4px 0; font-size: clamp(22px, 3.4vw, 30px); }}
-  .sub {{ margin: 0; color: var(--texto2); }}
-  .legenda {{ font-size: 13px; color: var(--texto2); display: flex; gap: 14px; flex-wrap: wrap; }}
-  .legenda i {{ display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }}
-  .legenda .tr {{ width: 0; border-left: 2px dashed var(--media); border-radius: 0; height: 13px; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }}
-  .kpi {{ background: var(--cartao); border: 1px solid var(--linha); border-left: 4px solid var(--azul);
-          padding: 14px 16px; border-radius: 6px; }}
-  .kpi.alerta {{ border-left-color: var(--laranja); }}
-  .kpi .valor {{ font-size: 28px; font-weight: 700; }}
-  .kpi .nome {{ font-size: 13px; color: var(--texto2); }}
-  .bloco {{ background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px;
-            padding: 16px 20px; margin-bottom: 20px; }}
-  h2 {{ font-size: 18px; margin: 2px 0 10px; }}
-  h3 {{ font-size: 15px; margin: 0 0 10px; }}
-  h4 {{ font-size: 13px; margin: 12px 0 6px; color: var(--texto2); font-weight: 600; }}
-  .bloco li {{ margin: 6px 0; }}
-  .grade {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 20px; }}
-  .cartao {{ background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 16px 18px; }}
-  .linha {{ display: grid; grid-template-columns: minmax(120px, 42%) 1fr 52px; align-items: center;
-            gap: 8px; margin: 7px 0; font-size: 13.5px; }}
-  .rot {{ overflow-wrap: anywhere; }}
-  .trilho {{ position: relative; height: 16px; background: var(--trilho); border-radius: 4px; }}
-  .barra {{ position: absolute; left: 0; top: 0; bottom: 0; background: var(--azul); border-radius: 0 4px 4px 0; }}
-  .barra.acima {{ background: var(--laranja); }}
-  .media {{ position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed var(--media); }}
-  .val {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }}
-  .linha:hover .rot {{ text-decoration: underline; }}
-  .nota {{ font-size: 12.5px; color: var(--texto2); margin: 10px 0 0; }}
-  .rolagem {{ overflow-x: auto; }}
-  table {{ border-collapse: collapse; width: 100%; font-size: 13.5px; }}
-  th, td {{ padding: 7px 10px; border-bottom: 1px solid var(--linha); text-align: right; white-space: nowrap; }}
-  th:first-child, td:first-child {{ text-align: left; white-space: normal; }}
-  th {{ color: var(--texto2); font-weight: 600; }}
-  .recs li {{ margin: 8px 0; }}
-  footer {{ font-size: 12.5px; color: var(--texto2); display: flex; flex-wrap: wrap; gap: 8px;
-           justify-content: space-between; border-top: 1px solid var(--linha); padding-top: 12px; }}
-  @media (max-width: 560px) {{
-    .grade {{ grid-template-columns: 1fr; }}
-    .linha {{ grid-template-columns: 1fr 52px; }}
-    .linha .trilho {{ grid-column: 1 / 3; grid-row: 2; }}
-  }}
-</style>
-</head>
-<body>
-<div class="pagina">
-  <header>
-    <div>
-      <div class="rotulo">Painel de RH · Rotatividade</div>
-      <h1>Painel de RH: quem sai, onde e quem tem mais risco</h1>
-      <p class="sub">{v['funcionarios']} funcionários de uma base fictícia criada pela IBM, analisados com SQL e Python</p>
-    </div>
-    <div class="legenda">
-      <span><i style="background:var(--laranja)"></i>acima da média da empresa</span>
-      <span><i style="background:var(--azul)"></i>na média ou abaixo</span>
-      <span><i class="tr"></i>média ({v['taxa_geral']})</span>
-    </div>
-  </header>
+    v.update({
+        "reg_topo": html.escape(topo_reg["fator"]),
+        "vezes_min": br(r["09_fatores"].set_index("fator").loc[top3, "vezes_maior"].min()),
+        "vezes_max": br(r["09_fatores"].set_index("fator").loc[top3, "vezes_maior"].max()),
+        "n_consultas": str(len(list(SQL.glob("*.sql"))) - 1),
+        "reg_topo_or": br(topo_reg["razao_de_chances"], 2),
+        "github": GITHUB,
+    })
 
-  <section class="kpis">
-    <div class="kpi alerta"><div class="valor">{v['taxa_geral']}</div><div class="nome">Taxa de saída ({v['sairam']} de {v['funcionarios']})</div></div>
-    <div class="kpi alerta"><div class="valor">{v['tempo_novo_taxa']}</div><div class="nome">Saída com menos de 2 anos de empresa</div></div>
-    <div class="kpi alerta"><div class="valor">{v['he_taxa']}</div><div class="nome">Saída de quem faz hora extra (sem: {v['sem_he_taxa']})</div></div>
-    <div class="kpi alerta"><div class="valor">{v['faixa1_taxa']}</div><div class="nome">Saída na faixa salarial mais baixa</div></div>
-    <div class="kpi alerta"><div class="valor">{v['tres_taxa']}</div><div class="nome">Saída de quem tem os 3 fatores ({v['tres_n']} pessoas)</div></div>
-  </section>
+    fat = r["09_fatores"]
+    blocos = {
+        "conclusoes": "".join(f"<li>{html.escape(c)}</li>" for c in conclusoes),
+        "recomendacoes": "".join(f"<li>{html.escape(c)}</li>" for c in recomendacoes),
+        "tabela_onde": tabela(r["03_cargo"], [("cargo", "Cargo", None), ("funcionarios", "Pessoas", 0),
+                                              ("sairam", "Saíram", 0), ("taxa_saida_pct", "Taxa de saída (%)", 1)],
+                              "Taxa de saída por cargo"),
+        "tabela_fatores": tabela(fat, [("fator", "Fator", None), ("funcionarios_com_fator", "Pessoas", 0),
+                                       ("pct_funcionarios", "% da empresa", 1),
+                                       ("taxa_com_fator_pct", "Saída com o fator (%)", 1),
+                                       ("taxa_sem_fator_pct", "Saída do resto (%)", 1),
+                                       ("diferenca_pp", "Diferença (pontos)", 1), ("vezes_maior", "Vezes maior", 1)],
+                                 "Taxa de saída de quem tem cada fator e do resto da empresa"),
+        "tabela_sat": tabela(pd.concat([r["08_satisfacao"].assign(grupo=lambda d: d["pergunta"] + ", nota " + d["nota"].astype(str)),
+                                        r["06_distancia_casa"].assign(grupo=lambda d: "Distância de casa " + d["faixa_distancia"])]),
+                             [("grupo", "Grupo", None), ("funcionarios", "Pessoas", 0), ("sairam", "Saíram", 0),
+                              ("taxa_saida_pct", "Taxa de saída (%)", 1)],
+                             "Taxa de saída por nota de satisfação e por distância de casa"),
+        "tabela_reg": tabela(reg, [("fator", "Fator", None), ("razao_de_chances", "Razão de chances", 2),
+                                   ("ic95_inferior", "IC 95% mín.", 2), ("ic95_superior", "IC 95% máx.", 2),
+                                   ("p_valor", "p-valor", 4)],
+                             "Regressão logística: razão de chances de cada fator"),
+    }
 
-  <section class="bloco">
-    <h2>O que os dados mostram</h2>
-    <ul>{li(conclusoes)}</ul>
-  </section>
-
-  <section class="bloco">
-    <h2>Fatores que separam quem sai de quem fica</h2>
-    {html_barras(fat_linhas, media, esc, destaque=set(top3))}
-    <p class="nota">Taxa de saída de quem tem cada fator. Em laranja, os 3 com maior diferença para o resto da empresa.
-    Só grupos com pelo menos 10% dos funcionários. Passe o mouse para ver a taxa do resto.</p>
-  </section>
-
-  <div class="grade">
-    {"".join(cartoes)}
-  </div>
-
-  <section class="bloco">
-    <h2>Regressão logística: os fatores analisados juntos</h2>
-    <p>Muitos fatores andam juntos: quem tem menos de 2 anos de empresa ganha em média {v['sal_novos']} por mês, contra
-    {v['sal_resto']} do resto, e {v['novos_faixa1']} dessas pessoas estão na faixa salarial mais baixa. A regressão olha todos ao mesmo
-    tempo e estima quanto as chances de saída mudam junto com cada fator quando os outros ficam iguais. Razão de chances 2 quer dizer
-    chances duas vezes maiores. {v['n_sig']} dos {v['n_fatores_modelo']} fatores ficaram acima de 1 com p-valor menor que 0,05.
-    O modelo mostra associação, não causa, e foi medido na própria base (AUC {v['auc']}), sem teste em dados novos.</p>
-    {tabela_html(reg, ["fator", "razao_de_chances", "ic95_inferior", "ic95_superior", "p_valor"],
-                 ["Fator", "Razão de chances", "IC 95% (mín.)", "IC 95% (máx.)", "p-valor"])}
-  </section>
-
-  <section class="bloco">
-    <h2>Tabela dos fatores</h2>
-    {tabela_html(fat, ["fator", "funcionarios_com_fator", "pct_funcionarios", "taxa_com_fator_pct",
-                       "taxa_sem_fator_pct", "diferenca_pp", "vezes_maior"],
-                 ["Fator", "Pessoas", "% da empresa", "Saída com fator (%)", "Saída sem fator (%)",
-                  "Diferença (pontos)", "Vezes maior"])}
-  </section>
-
-  <section class="bloco recs">
-    <h2>Recomendações para o RH</h2>
-    <ol>{li(recomendacoes)}</ol>
-  </section>
-
-  <section class="bloco">
-    <h2>Cuidados</h2>
-    <ul>
-      <li>Base fictícia, criada por cientistas de dados da IBM para estudo. Serve para mostrar o método, não para tirar conclusões sobre uma empresa real.</li>
-      <li>A base é uma foto só: não diz em que período as saídas aconteceram, a moeda dos salários nem a unidade da distância.</li>
-      <li>Sem custo de rotatividade: a base não traz custo de contratação nem de treinamento, então nenhum valor foi estimado. O único número de dinheiro é a fatia da folha mensal de quem saiu ({v['pct_folha_saiu']}).</li>
-      <li>Sem participação em ações se confunde com estado civil nesta base (todos os solteiros têm nível 0). Não use esse fator sozinho para decidir sobre pessoas.</li>
-      <li>Idade, gênero e estado civil ficaram fora dos fatores: não devem ser usados para decidir sobre pessoas.</li>
-    </ul>
-  </section>
-
-  <footer>
-    <span>Fonte: IBM HR Analytics Employee Attrition &amp; Performance (Kaggle / repositório IBM no GitHub), licença ODbL 1.0 (base) e DbCL 1.0 (conteúdo)</span>
-    <span>Luan Carvalho · SQL (SQLite) · Python (pandas, numpy, matplotlib)</span>
-  </footer>
-</div>
-</body>
-</html>
-"""
+    pagina = (PASTA / "modelo" / "painel.html").read_text(encoding="utf-8")
+    for nome, valor in v.items():
+        pagina = pagina.replace("{{" + nome + "}}", valor)
+    for nome, valor in blocos.items():
+        pagina = pagina.replace("<!--BLOCO:" + nome + "-->", valor)
+    dados = json.dumps(dados_painel(r, reg, top3), ensure_ascii=False, separators=(",", ":"))
+    pagina = pagina.replace("/*DADOS*/null", dados.replace("</", "<\\/"))
+    sobras = re.findall(r"\{\{\w+\}\}|<!--BLOCO:\w+-->|/\*DADOS\*/", pagina)
+    if sobras:
+        raise SystemExit(f"O modelo do painel tem marcadores sem valor: {sorted(set(sobras))}")
     (PASTA / "painel.html").write_text(pagina, encoding="utf-8")
+
 
 
 def main():
