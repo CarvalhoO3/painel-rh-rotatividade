@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de RH: rotatividade de funcionários</title>
+<style>
+  :root {
+    --fundo: #f2f4f7; --cartao: #ffffff; --texto: #1b2430; --texto2: #5b6878;
+    --linha: #e3e7ec; --trilho: #eef1f5; --azul: #257de0; --laranja: #e2622b; --media: #6b7785;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #12161c; --cartao: #1b2129; --texto: #e9edf2; --texto2: #9aa6b4;
+             --linha: #2c3440; --trilho: #262e38; --azul: #338ced; --laranja: #e76624; --media: #9aa6b4; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+         font-family: "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.45; }
+  .pagina { max-width: 1180px; margin: 0 auto; padding: 28px 20px 24px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+           gap: 12px; border-bottom: 3px solid var(--azul); padding-bottom: 16px; margin-bottom: 20px; }
+  .rotulo { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto2); }
+  h1 { margin: 4px 0; font-size: clamp(22px, 3.4vw, 30px); }
+  .sub { margin: 0; color: var(--texto2); }
+  .legenda { font-size: 13px; color: var(--texto2); display: flex; gap: 14px; flex-wrap: wrap; }
+  .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+  .legenda .tr { width: 0; border-left: 2px dashed var(--media); border-radius: 0; height: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: var(--cartao); border: 1px solid var(--linha); border-left: 4px solid var(--azul);
+          padding: 14px 16px; border-radius: 6px; }
+  .kpi.alerta { border-left-color: var(--laranja); }
+  .kpi .valor { font-size: 28px; font-weight: 700; }
+  .kpi .nome { font-size: 13px; color: var(--texto2); }
+  .bloco { background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px;
+            padding: 16px 20px; margin-bottom: 20px; }
+  h2 { font-size: 18px; margin: 2px 0 10px; }
+  h3 { font-size: 15px; margin: 0 0 10px; }
+  h4 { font-size: 13px; margin: 12px 0 6px; color: var(--texto2); font-weight: 600; }
+  .bloco li { margin: 6px 0; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 16px 18px; }
+  .linha { display: grid; grid-template-columns: minmax(120px, 42%) 1fr 52px; align-items: center;
+            gap: 8px; margin: 7px 0; font-size: 13.5px; }
+  .rot { overflow-wrap: anywhere; }
+  .trilho { position: relative; height: 16px; background: var(--trilho); border-radius: 4px; }
+  .barra { position: absolute; left: 0; top: 0; bottom: 0; background: var(--azul); border-radius: 0 4px 4px 0; }
+  .barra.acima { background: var(--laranja); }
+  .media { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed var(--media); }
+  .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .linha:hover .rot { text-decoration: underline; }
+  .nota { font-size: 12.5px; color: var(--texto2); margin: 10px 0 0; }
+  .rolagem { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--linha); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--texto2); font-weight: 600; }
+  .recs li { margin: 8px 0; }
+  footer { font-size: 12.5px; color: var(--texto2); display: flex; flex-wrap: wrap; gap: 8px;
+           justify-content: space-between; border-top: 1px solid var(--linha); padding-top: 12px; }
+  @media (max-width: 560px) {
+    .grade { grid-template-columns: 1fr; }
+    .linha { grid-template-columns: 1fr 52px; }
+    .linha .trilho { grid-column: 1 / 3; grid-row: 2; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <div>
+      <div class="rotulo">Painel de RH · Rotatividade</div>
+      <h1>Painel de RH: quem sai, onde e quem tem mais risco</h1>
+      <p class="sub">1.470 funcionários de uma base fictícia criada pela IBM, analisados com SQL e Python</p>
+    </div>
+    <div class="legenda">
+      <span><i style="background:var(--laranja)"></i>acima da média da empresa</span>
+      <span><i style="background:var(--azul)"></i>na média ou abaixo</span>
+      <span><i class="tr"></i>média (16,1%)</span>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi alerta"><div class="valor">16,1%</div><div class="nome">Taxa de saída (237 de 1.470)</div></div>
+    <div class="kpi alerta"><div class="valor">34,9%</div><div class="nome">Saída com menos de 2 anos de empresa</div></div>
+    <div class="kpi alerta"><div class="valor">30,5%</div><div class="nome">Saída de quem faz hora extra (sem: 10,4%)</div></div>
+    <div class="kpi alerta"><div class="valor">29,3%</div><div class="nome">Saída na faixa salarial mais baixa</div></div>
+    <div class="kpi alerta"><div class="valor">81,3%</div><div class="nome">Saída de quem tem os 3 fatores (32 pessoas)</div></div>
+  </section>
+
+  <section class="bloco">
+    <h2>O que os dados mostram</h2>
+    <ul><li>Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.</li><li>Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.</li><li>Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).</li><li>Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,90 vezes maiores; quem tem menos de 2 anos de empresa, 3,20 vezes; a faixa salarial mais baixa, 3,32 vezes.</li><li>Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).</li><li>Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram. Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.</li></ul>
+  </section>
+
+  <section class="bloco">
+    <h2>Fatores que separam quem sai de quem fica</h2>
+    <div class="linha" title="Resto da empresa: 12,9%. 215 pessoas (14,6% da empresa)"><span class="rot">Menos de 2 anos de empresa</span><span class="trilho"><span class="barra acima" style="width:69.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">34,9%</span></div>
+<div class="linha" title="Resto da empresa: 10,4%. 416 pessoas (28,3% da empresa)"><span class="rot">Faz hora extra</span><span class="trilho"><span class="barra acima" style="width:61.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">30,5%</span></div>
+<div class="linha" title="Resto da empresa: 11,7%. 368 pessoas (25,0% da empresa)"><span class="rot">Faixa salarial mais baixa (25% que ganham menos)</span><span class="trilho"><span class="barra acima" style="width:58.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">29,3%</span></div>
+<div class="linha" title="Resto da empresa: 9,9%. 631 pessoas (42,9% da empresa)"><span class="rot">Sem participação em ações</span><span class="trilho"><span class="barra" style="width:48.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">24,4%</span></div>
+<div class="linha" title="Resto da empresa: 13,9%. 284 pessoas (19,3% da empresa)"><span class="rot">Satisfação baixa com o ambiente</span><span class="trilho"><span class="barra" style="width:50.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">25,4%</span></div>
+<div class="linha" title="Resto da empresa: 14,1%. 277 pessoas (18,8% da empresa)"><span class="rot">Viaja com frequência</span><span class="trilho"><span class="barra" style="width:49.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">24,9%</span></div>
+<div class="linha" title="Resto da empresa: 14,5%. 289 pessoas (19,7% da empresa)"><span class="rot">Satisfação baixa com o trabalho</span><span class="trilho"><span class="barra" style="width:45.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">22,8%</span></div>
+<div class="linha" title="Resto da empresa: 14,0%. 444 pessoas (30,2% da empresa)"><span class="rot">Mora a mais de 10 de distância</span><span class="trilho"><span class="barra" style="width:41.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">20,9%</span></div>
+<div class="linha" title="Resto da empresa: 16,5%. 260 pessoas (17,7% da empresa)"><span class="rot">5 anos ou mais sem promoção</span><span class="trilho"><span class="barra" style="width:28.4%"></span><span class="media" style="left:32.2%"></span></span><span class="val">14,2%</span></div>
+    <p class="nota">Taxa de saída de quem tem cada fator. Em laranja, os 3 com maior diferença para o resto da empresa.
+    Só grupos com pelo menos 10% dos funcionários. Passe o mouse para ver a taxa do resto.</p>
+  </section>
+
+  <div class="grade">
+    <section class="cartao"><h3>Departamento</h3><div class="linha" title="92 de 446 saíram"><span class="rot">Vendas</span><span class="trilho"><span class="barra acima" style="width:41.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">20,6%</span></div>
+<div class="linha" title="12 de 63 saíram"><span class="rot">Recursos Humanos</span><span class="trilho"><span class="barra acima" style="width:38.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">19,0%</span></div>
+<div class="linha" title="133 de 961 saíram"><span class="rot">Pesquisa e Desenvolvimento</span><span class="trilho"><span class="barra" style="width:27.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">13,8%</span></div></section><section class="cartao"><h3>Cargo</h3><div class="linha" title="33 de 83 saíram"><span class="rot">Representante de vendas</span><span class="trilho"><span class="barra acima" style="width:79.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">39,8%</span></div>
+<div class="linha" title="62 de 259 saíram"><span class="rot">Técnico de laboratório</span><span class="trilho"><span class="barra acima" style="width:47.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">23,9%</span></div>
+<div class="linha" title="12 de 52 saíram"><span class="rot">Analista de RH</span><span class="trilho"><span class="barra acima" style="width:46.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">23,1%</span></div>
+<div class="linha" title="57 de 326 saíram"><span class="rot">Executivo de vendas</span><span class="trilho"><span class="barra acima" style="width:35.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">17,5%</span></div>
+<div class="linha" title="47 de 292 saíram"><span class="rot">Cientista de pesquisa</span><span class="trilho"><span class="barra" style="width:32.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">16,1%</span></div>
+<div class="linha" title="10 de 145 saíram"><span class="rot">Diretor de produção</span><span class="trilho"><span class="barra" style="width:13.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">6,9%</span></div>
+<div class="linha" title="9 de 131 saíram"><span class="rot">Representante de saúde</span><span class="trilho"><span class="barra" style="width:13.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">6,9%</span></div>
+<div class="linha" title="5 de 102 saíram"><span class="rot">Gerente</span><span class="trilho"><span class="barra" style="width:9.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">4,9%</span></div>
+<div class="linha" title="2 de 80 saíram"><span class="rot">Diretor de pesquisa</span><span class="trilho"><span class="barra" style="width:5.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">2,5%</span></div><p class="nota">Cargos com poucas pessoas oscilam mais. Passe o mouse para ver quantas.</p></section><section class="cartao"><h3>Faixa salarial (salário mensal)</h3><div class="linha" title="108 de 368 saíram"><span class="rot">Faixa 1 (1.009 a 2.911)</span><span class="trilho"><span class="barra acima" style="width:58.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">29,3%</span></div>
+<div class="linha" title="52 de 368 saíram"><span class="rot">Faixa 2 (2.911 a 4.930)</span><span class="trilho"><span class="barra" style="width:28.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">14,1%</span></div>
+<div class="linha" title="39 de 367 saíram"><span class="rot">Faixa 3 (4.936 a 8.380)</span><span class="trilho"><span class="barra" style="width:21.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">10,6%</span></div>
+<div class="linha" title="38 de 367 saíram"><span class="rot">Faixa 4 (8.381 a 19.999)</span><span class="trilho"><span class="barra" style="width:20.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">10,4%</span></div><p class="nota">4 grupos do mesmo tamanho. A base não informa a moeda.</p></section><section class="cartao"><h3>Hora extra</h3><div class="linha" title="127 de 416 saíram"><span class="rot">Faz hora extra</span><span class="trilho"><span class="barra acima" style="width:61.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">30,5%</span></div>
+<div class="linha" title="110 de 1054 saíram"><span class="rot">Não faz hora extra</span><span class="trilho"><span class="barra" style="width:20.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">10,4%</span></div></section><section class="cartao"><h3>Distância de casa</h3><div class="linha" title="87 de 632 saíram"><span class="rot">1 a 5</span><span class="trilho"><span class="barra" style="width:27.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">13,8%</span></div>
+<div class="linha" title="57 de 394 saíram"><span class="rot">6 a 10</span><span class="trilho"><span class="barra" style="width:29.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">14,5%</span></div>
+<div class="linha" title="48 de 240 saíram"><span class="rot">11 a 20</span><span class="trilho"><span class="barra acima" style="width:40.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">20,0%</span></div>
+<div class="linha" title="45 de 204 saíram"><span class="rot">21 a 29</span><span class="trilho"><span class="barra acima" style="width:44.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">22,1%</span></div><p class="nota">A base não informa se a distância é em km ou milhas.</p></section><section class="cartao"><h3>Tempo de empresa</h3><div class="linha" title="75 de 215 saíram"><span class="rot">Menos de 2 anos</span><span class="trilho"><span class="barra acima" style="width:69.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">34,9%</span></div>
+<div class="linha" title="66 de 365 saíram"><span class="rot">2 a 4 anos</span><span class="trilho"><span class="barra acima" style="width:36.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">18,1%</span></div>
+<div class="linha" title="58 de 524 saíram"><span class="rot">5 a 9 anos</span><span class="trilho"><span class="barra" style="width:22.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">11,1%</span></div>
+<div class="linha" title="38 de 366 saíram"><span class="rot">10 anos ou mais</span><span class="trilho"><span class="barra" style="width:20.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">10,4%</span></div></section><section class="cartao"><h3>Satisfação (pesquisa interna, nota de 1 a 4)</h3><h4>Equilíbrio vida e trabalho</h4><div class="linha" title="25 de 80 saíram"><span class="rot">Nota 1 (baixa)</span><span class="trilho"><span class="barra acima" style="width:62.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">31,3%</span></div>
+<div class="linha" title="58 de 344 saíram"><span class="rot">Nota 2</span><span class="trilho"><span class="barra acima" style="width:33.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">16,9%</span></div>
+<div class="linha" title="127 de 893 saíram"><span class="rot">Nota 3</span><span class="trilho"><span class="barra" style="width:28.4%"></span><span class="media" style="left:32.2%"></span></span><span class="val">14,2%</span></div>
+<div class="linha" title="27 de 153 saíram"><span class="rot">Nota 4 (alta)</span><span class="trilho"><span class="barra acima" style="width:35.2%"></span><span class="media" style="left:32.2%"></span></span><span class="val">17,6%</span></div><h4>Satisfação com o ambiente</h4><div class="linha" title="72 de 284 saíram"><span class="rot">Nota 1 (baixa)</span><span class="trilho"><span class="barra acima" style="width:50.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">25,4%</span></div>
+<div class="linha" title="43 de 287 saíram"><span class="rot">Nota 2</span><span class="trilho"><span class="barra" style="width:30.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">15,0%</span></div>
+<div class="linha" title="62 de 453 saíram"><span class="rot">Nota 3</span><span class="trilho"><span class="barra" style="width:27.4%"></span><span class="media" style="left:32.2%"></span></span><span class="val">13,7%</span></div>
+<div class="linha" title="60 de 446 saíram"><span class="rot">Nota 4 (alta)</span><span class="trilho"><span class="barra" style="width:27.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">13,5%</span></div><h4>Satisfação com o trabalho</h4><div class="linha" title="66 de 289 saíram"><span class="rot">Nota 1 (baixa)</span><span class="trilho"><span class="barra acima" style="width:45.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">22,8%</span></div>
+<div class="linha" title="46 de 280 saíram"><span class="rot">Nota 2</span><span class="trilho"><span class="barra acima" style="width:32.8%"></span><span class="media" style="left:32.2%"></span></span><span class="val">16,4%</span></div>
+<div class="linha" title="73 de 442 saíram"><span class="rot">Nota 3</span><span class="trilho"><span class="barra acima" style="width:33.0%"></span><span class="media" style="left:32.2%"></span></span><span class="val">16,5%</span></div>
+<div class="linha" title="52 de 459 saíram"><span class="rot">Nota 4 (alta)</span><span class="trilho"><span class="barra" style="width:22.6%"></span><span class="media" style="left:32.2%"></span></span><span class="val">11,3%</span></div></section><section class="cartao"><h3>Perfil de risco</h3><div class="linha" title="54 de 726 saíram"><span class="rot">0 de 3 fatores</span><span class="trilho"><span class="barra" style="width:8.7%"></span><span class="media" style="left:18.9%"></span></span><span class="val">7,4%</span></div>
+<div class="linha" title="82 de 521 saíram"><span class="rot">1 de 3 fatores</span><span class="trilho"><span class="barra" style="width:18.4%"></span><span class="media" style="left:18.9%"></span></span><span class="val">15,7%</span></div>
+<div class="linha" title="75 de 191 saíram"><span class="rot">2 de 3 fatores</span><span class="trilho"><span class="barra acima" style="width:46.0%"></span><span class="media" style="left:18.9%"></span></span><span class="val">39,3%</span></div>
+<div class="linha" title="26 de 32 saíram"><span class="rot">3 de 3 fatores</span><span class="trilho"><span class="barra acima" style="width:95.2%"></span><span class="media" style="left:18.9%"></span></span><span class="val">81,3%</span></div><p class="nota">Fatores: menos de 2 anos de empresa, hora extra e faixa salarial mais baixa.</p></section>
+  </div>
+
+  <section class="bloco">
+    <h2>Regressão logística: os fatores analisados juntos</h2>
+    <p>Muitos fatores andam juntos: quem tem menos de 2 anos de empresa ganha em média 4.565 por mês, contra
+    6.835 do resto, e 52,1% dessas pessoas estão na faixa salarial mais baixa. A regressão olha todos ao mesmo
+    tempo e estima quanto as chances de saída mudam junto com cada fator quando os outros ficam iguais. Razão de chances 2 quer dizer
+    chances duas vezes maiores. 11 dos 11 fatores ficaram acima de 1 com p-valor menor que 0,05.
+    O modelo mostra associação, não causa, e foi medido na própria base (AUC 0,82), sem teste em dados novos.</p>
+    <div class="rolagem"><table><thead><tr><th>Fator</th><th>Razão de chances</th><th>IC 95% (mín.)</th><th>IC 95% (máx.)</th><th>p-valor</th></tr></thead><tbody><tr><td>Faz hora extra</td><td>4,90</td><td>3,50</td><td>6,86</td><td>&lt; 0,001</td></tr><tr><td>Envolvimento baixo com o trabalho</td><td>3,77</td><td>2,09</td><td>6,81</td><td>&lt; 0,001</td></tr><tr><td>Faixa salarial mais baixa (25% que ganham menos)</td><td>3,32</td><td>2,33</td><td>4,72</td><td>&lt; 0,001</td></tr><tr><td>Equilíbrio vida e trabalho ruim</td><td>3,22</td><td>1,79</td><td>5,80</td><td>&lt; 0,001</td></tr><tr><td>Menos de 2 anos de empresa</td><td>3,20</td><td>2,14</td><td>4,78</td><td>&lt; 0,001</td></tr><tr><td>Sem participação em ações</td><td>3,19</td><td>2,29</td><td>4,45</td><td>&lt; 0,001</td></tr><tr><td>Satisfação baixa com o ambiente</td><td>2,79</td><td>1,91</td><td>4,06</td><td>&lt; 0,001</td></tr><tr><td>Viaja com frequência</td><td>2,20</td><td>1,51</td><td>3,22</td><td>&lt; 0,001</td></tr><tr><td>Satisfação baixa com o trabalho</td><td>2,13</td><td>1,46</td><td>3,11</td><td>&lt; 0,001</td></tr><tr><td>Mora a mais de 10 de distância</td><td>1,88</td><td>1,34</td><td>2,64</td><td>&lt; 0,001</td></tr><tr><td>5 anos ou mais sem promoção</td><td>1,59</td><td>1,01</td><td>2,50</td><td>0,046</td></tr></tbody></table></div>
+  </section>
+
+  <section class="bloco">
+    <h2>Tabela dos fatores</h2>
+    <div class="rolagem"><table><thead><tr><th>Fator</th><th>Pessoas</th><th>% da empresa</th><th>Saída com fator (%)</th><th>Saída sem fator (%)</th><th>Diferença (pontos)</th><th>Vezes maior</th></tr></thead><tbody><tr><td>Menos de 2 anos de empresa</td><td>215</td><td>14,6</td><td>34,9</td><td>12,9</td><td>22,0</td><td>2,7</td></tr><tr><td>Faz hora extra</td><td>416</td><td>28,3</td><td>30,5</td><td>10,4</td><td>20,1</td><td>2,9</td></tr><tr><td>Faixa salarial mais baixa (25% que ganham menos)</td><td>368</td><td>25,0</td><td>29,3</td><td>11,7</td><td>17,6</td><td>2,5</td></tr><tr><td>Sem participação em ações</td><td>631</td><td>42,9</td><td>24,4</td><td>9,9</td><td>14,5</td><td>2,5</td></tr><tr><td>Satisfação baixa com o ambiente</td><td>284</td><td>19,3</td><td>25,4</td><td>13,9</td><td>11,4</td><td>1,8</td></tr><tr><td>Viaja com frequência</td><td>277</td><td>18,8</td><td>24,9</td><td>14,1</td><td>10,8</td><td>1,8</td></tr><tr><td>Satisfação baixa com o trabalho</td><td>289</td><td>19,7</td><td>22,8</td><td>14,5</td><td>8,4</td><td>1,6</td></tr><tr><td>Mora a mais de 10 de distância</td><td>444</td><td>30,2</td><td>20,9</td><td>14,0</td><td>6,9</td><td>1,5</td></tr><tr><td>5 anos ou mais sem promoção</td><td>260</td><td>17,7</td><td>14,2</td><td>16,5</td><td>-2,3</td><td>0,9</td></tr><tr><td>Envolvimento baixo com o trabalho</td><td>83</td><td>5,6</td><td>33,7</td><td>15,1</td><td>18,7</td><td>2,2</td></tr><tr><td>Equilíbrio vida e trabalho ruim</td><td>80</td><td>5,4</td><td>31,3</td><td>15,3</td><td>16,0</td><td>2,0</td></tr></tbody></table></div>
+  </section>
+
+  <section class="bloco recs">
+    <h2>Recomendações para o RH</h2>
+    <ol><li>Acompanhar de perto os primeiros 2 anos: a taxa de saída nessa fase é 34,9%, contra 10,4% de quem tem 10 anos ou mais. Conversas de acompanhamento aos 3, 6 e 12 meses e um padrinho para cada pessoa nova.</li><li>Pôr limite e controle na hora extra: 28,3% da empresa faz hora extra e a taxa de saída desse grupo é 30,5%. Medir por equipe todo mês e redistribuir carga nas equipes com mais gente em hora extra.</li><li>Revisar os salários da faixa mais baixa: entre os 25% que ganham menos (até 2.911 por mês) a taxa de saída é 29,3%, contra 10,4% na faixa mais alta. Comparar esses salários com o mercado antes de abrir novas vagas no mesmo valor.</li><li>Olhar o cargo de representante de vendas em separado: 39,8% de saída. Fazer entrevista de desligamento em todas as saídas desse cargo para descobrir o motivo, que a base não mostra.</li><li>Montar uma lista de atenção com quem tem 2 ou 3 dos fatores (223 pessoas). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém.</li></ol>
+  </section>
+
+  <section class="bloco">
+    <h2>Cuidados</h2>
+    <ul>
+      <li>Base fictícia, criada por cientistas de dados da IBM para estudo. Serve para mostrar o método, não para tirar conclusões sobre uma empresa real.</li>
+      <li>A base é uma foto só: não diz em que período as saídas aconteceram, a moeda dos salários nem a unidade da distância.</li>
+      <li>Sem custo de rotatividade: a base não traz custo de contratação nem de treinamento, então nenhum valor foi estimado. O único número de dinheiro é a fatia da folha mensal de quem saiu (11,9%).</li>
+      <li>Sem participação em ações se confunde com estado civil nesta base (todos os solteiros têm nível 0). Não use esse fator sozinho para decidir sobre pessoas.</li>
+      <li>Idade, gênero e estado civil ficaram fora dos fatores: não devem ser usados para decidir sobre pessoas.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Fonte: IBM HR Analytics Employee Attrition &amp; Performance (Kaggle / repositório IBM no GitHub), licença ODbL 1.0 (base) e DbCL 1.0 (conteúdo)</span>
+    <span>Luan Carvalho · SQL (SQLite) · Python (pandas, numpy, matplotlib)</span>
+  </footer>
+</div>
+</body>
+</html>

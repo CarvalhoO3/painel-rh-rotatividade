@@ -1,0 +1,5 @@
+# base baixada (tratada como dado externo; baixe com o comando do README)
+dados/
+__pycache__/
+.venv/
+linkedin.txt
