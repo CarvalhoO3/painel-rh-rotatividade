@@ -88,7 +88,7 @@ Números gerados pelo `analise.py` (também em [`resultados/conclusoes.md`](resu
 2. Pôr limite e controle na hora extra: 28,3% da empresa faz hora extra e a taxa de saída desse grupo é 30,5%. Medir por equipe todo mês e redistribuir carga nas equipes com mais gente em hora extra.
 3. Revisar os salários da faixa mais baixa: entre os 25% que ganham menos (até 2.911 por mês) a taxa de saída é 29,3%, contra 10,4% na faixa mais alta. Comparar esses salários com o mercado antes de abrir novas vagas no mesmo valor.
 4. Olhar o cargo de representante de vendas em separado: 39,8% de saída. Fazer entrevista de desligamento em todas as saídas desse cargo para descobrir o motivo, que a base não mostra.
-5. Montar uma lista de atenção com quem tem 2 ou 3 dos fatores (223 pessoas). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém.
+5. Montar uma lista de atenção com quem ainda está na empresa e tem 2 ou 3 dos fatores (122 pessoas; das 223 com esse perfil, 101 já saíram). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém.
 <!-- RECOMENDACOES:FIM -->
 
 Como a base é fictícia, estas recomendações mostram o raciocínio. Numa empresa real, o próximo passo seria repetir a análise com os dados dela e medir de novo depois de cada mudança.

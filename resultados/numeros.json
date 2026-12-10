@@ -53,7 +53,9 @@
     "zero_pct": "49,4%",
     "dois_mais_pct": "15,2%",
     "dois_mais_saidas": "42,6%",
-    "dois_mais_n": "223"
+    "dois_mais_n": "223",
+    "dois_mais_sairam": "101",
+    "dois_mais_ficaram": "122"
   },
   "conclusoes": [
     "Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.",
@@ -68,6 +70,6 @@
     "Pôr limite e controle na hora extra: 28,3% da empresa faz hora extra e a taxa de saída desse grupo é 30,5%. Medir por equipe todo mês e redistribuir carga nas equipes com mais gente em hora extra.",
     "Revisar os salários da faixa mais baixa: entre os 25% que ganham menos (até 2.911 por mês) a taxa de saída é 29,3%, contra 10,4% na faixa mais alta. Comparar esses salários com o mercado antes de abrir novas vagas no mesmo valor.",
     "Olhar o cargo de representante de vendas em separado: 39,8% de saída. Fazer entrevista de desligamento em todas as saídas desse cargo para descobrir o motivo, que a base não mostra.",
-    "Montar uma lista de atenção com quem tem 2 ou 3 dos fatores (223 pessoas). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém."
+    "Montar uma lista de atenção com quem ainda está na empresa e tem 2 ou 3 dos fatores (122 pessoas; das 223 com esse perfil, 101 já saíram). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém."
   ]
 }

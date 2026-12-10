@@ -364,6 +364,8 @@ def calcular_numeros(r, reg, auc):
         "dois_mais_pct": pct(dois_ou_mais["pct_funcionarios"].sum()),
         "dois_mais_saidas": pct(dois_ou_mais["pct_das_saidas"].sum()),
         "dois_mais_n": br(int(dois_ou_mais["funcionarios"].sum()), 0),
+        "dois_mais_sairam": br(int(dois_ou_mais["sairam"].sum()), 0),
+        "dois_mais_ficaram": br(int(dois_ou_mais["funcionarios"].sum() - dois_ou_mais["sairam"].sum()), 0),
     }
 
     conclusoes = [
@@ -400,7 +402,8 @@ def calcular_numeros(r, reg, auc):
         f"Olhar o cargo de {t['cargo_alto'].lower()} em separado: {t['cargo_alto_taxa']} de saída. "
         f"Fazer entrevista de desligamento em todas as saídas desse cargo para descobrir o motivo, "
         f"que a base não mostra.",
-        f"Montar uma lista de atenção com quem tem 2 ou 3 dos fatores ({t['dois_mais_n']} pessoas). "
+        f"Montar uma lista de atenção com quem ainda está na empresa e tem 2 ou 3 dos fatores "
+        f"({t['dois_mais_ficaram']} pessoas; das {t['dois_mais_n']} com esse perfil, {t['dois_mais_sairam']} já saíram). "
         f"O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém.",
     ]
     return t, conclusoes, recomendacoes, list(top3["fator"])
