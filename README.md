@@ -40,7 +40,7 @@ A lista acima e as ações são escritas pelo `analise.py` em [`resultados/numer
 
 ### Quanto dá para confiar em cada número
 
-Toda taxa de grupo tem um intervalo de Wilson de 95%, que se comporta bem em grupo pequeno, e toda comparação "quem tem o fator contra o resto" tem um teste qui-quadrado e um intervalo para a diferença (método de Newcombe). Está tudo em [`resultados/14_intervalos_testes.csv`](resultados/14_intervalos_testes.csv).
+A taxa geral, cada um dos 10 fatores e o grupo de 3 fatores têm intervalo de Wilson de 95%, que se comporta bem em grupo pequeno. Cada comparação "quem tem o fator contra o resto" tem um teste qui-quadrado e um intervalo para a diferença (método de Newcombe). Os fatores e o grupo de 3 fatores estão em [`resultados/14_intervalos_testes.csv`](resultados/14_intervalos_testes.csv); a taxa geral, em [`resultados/numeros.json`](resultados/numeros.json). As taxas por cargo, departamento, nota de satisfação, distância e tempo de casa, e as dos filtros do painel, saem sem intervalo nem teste: servem para mostrar onde olhar, e grupos pequenos podem variar bastante.
 
 - A taxa geral de 16,1% tem intervalo de 14,3% a 18,1%.
 - Os três fatores do topo seguem separados mesmo na ponta de baixo do intervalo: a diferença vai de 15,6 a 28,8 pontos para menos de 2 anos de empresa, de 15,4 a 25,0 para hora extra e de 12,8 a 22,8 para a faixa salarial mais baixa.

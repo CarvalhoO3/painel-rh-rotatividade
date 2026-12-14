@@ -32,7 +32,7 @@ People with 2 or 3 of these factors are 15.2% of the workforce and account for 4
 
 ## How sure I am
 
-Every group rate carries a 95% Wilson interval, and every "with the factor versus the rest" comparison has a chi-square test plus a Newcombe interval for the gap. All of it is in [`resultados/14_intervalos_testes.csv`](resultados/14_intervalos_testes.csv).
+The overall rate, each of the 10 factors and the 3-factor group carry a 95% Wilson interval, and every "with the factor versus the rest" comparison has a chi-square test plus a Newcombe interval for the gap. Factors and the 3-factor group are in [`resultados/14_intervalos_testes.csv`](resultados/14_intervalos_testes.csv); the overall rate is in [`resultados/numeros.json`](resultados/numeros.json). Rates by role, department, satisfaction score, distance and tenure, and the panel filters, have no interval or test: they show where to look, and small groups can swing a lot.
 
 I tested 10 factors, so I used a Bonferroni threshold (p below 0.005) instead of 0.05. Nine pass. The one that does not is "5 or more years without promotion" (14.2% versus 16.5%), whose gap interval crosses zero. For the 32-person group I switched to Fisher's exact test: its distance from the no-factor group is very unlikely to be chance (p below 0.001), but the 81.3% itself is imprecise.
 
