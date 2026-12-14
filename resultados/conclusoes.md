@@ -3,9 +3,9 @@
 1. Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.
 2. Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.
 3. Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).
-4. Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.
+4. Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. A diferença de 20,1 pontos tem intervalo de 95% de 15,4 a 25,0 pontos (qui-quadrado, p menor que 0,001). Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.
 5. Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).
-6. Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram. Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.
+6. Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram (intervalo de 95%: 64,7% a 91,1%). Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.
 
 ## Recomendações para o RH
 

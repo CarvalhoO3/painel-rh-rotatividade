@@ -16,6 +16,7 @@ import html
 import json
 import math
 import re
+from decimal import ROUND_HALF_UP, Decimal
 import sqlite3
 from pathlib import Path
 
@@ -34,10 +35,10 @@ GRAFICOS = PASTA / "graficos"
 RESULTADOS = PASTA / "resultados"
 ARQUIVO = "WA_Fn-UseC_-HR-Employee-Attrition.csv"
 
-NEUTRO = "#6f788a"    # grupos na média da empresa ou abaixo (mesmas cores do painel)
-DESTAQUE = "#2b45d8"  # grupos acima da média da empresa
-CINZA = "#6b7785"
-GRADE = "#e6e9ed"
+NEUTRO = "#7a7065"    # grupos na média da empresa ou abaixo (mesmas cores do painel)
+DESTAQUE = "#a63f1b"  # grupos acima da média da empresa
+CINZA = "#6b6158"
+GRADE = "#e6dfd2"
 
 DEPARTAMENTOS = {
     "Research & Development": "Pesquisa e Desenvolvimento",
@@ -63,7 +64,7 @@ plt.rcParams.update({
     "font.size": 11,
     "axes.spines.top": False,
     "axes.spines.right": False,
-    "axes.edgecolor": "#b0b8c1",
+    "axes.edgecolor": "#b8ada0",
     "axes.titlesize": 13,
     "axes.titleweight": "bold",
     "axes.titlelocation": "left",
@@ -136,7 +137,8 @@ def regressao_logistica(con):
 
     Cada fator é um sim/não, igual ao da consulta 09. A razão de chances diz
     quanto as chances de saída mudam com o fator quando os outros fatores
-    estão no modelo ao mesmo tempo. Mostra associação, não causa.
+    estão no modelo ao mesmo tempo. Ela mede quanto o fator anda junto com a
+    saída; não diz se o fator provoca a saída.
     """
     b = pd.read_sql_query("SELECT * FROM base", con)
     fatores = {
@@ -186,11 +188,99 @@ def regressao_logistica(con):
     return tabela, float(auc)
 
 
+# ---------- 2b. intervalos de confiança e testes ----------
+
+Z95 = 1.959964
+
+
+def wilson(saidas, n):
+    """Intervalo de Wilson de 95% para uma taxa (funciona bem em grupo pequeno)."""
+    p = saidas / n
+    base = 1 + Z95 ** 2 / n
+    centro = (p + Z95 ** 2 / (2 * n)) / base
+    meia = Z95 * math.sqrt(p * (1 - p) / n + Z95 ** 2 / (4 * n ** 2)) / base
+    return centro - meia, centro + meia
+
+
+def qui_quadrado(s1, n1, s2, n2):
+    """Teste qui-quadrado 2x2 (sem correção), p-valor com 1 grau de liberdade."""
+    tab = np.array([[s1, n1 - s1], [s2, n2 - s2]], dtype=float)
+    esperado = tab.sum(1, keepdims=True) * tab.sum(0, keepdims=True) / tab.sum()
+    qui2 = ((tab - esperado) ** 2 / esperado).sum()
+    return float(qui2), math.erfc(math.sqrt(qui2 / 2))
+
+
+def fisher(s1, n1, s2, n2):
+    """Teste exato de Fisher bilateral, para quando algum grupo é pequeno."""
+    total_s, total = s1 + s2, n1 + n2
+
+    def log_prob(k):
+        return (math.lgamma(n1 + 1) - math.lgamma(k + 1) - math.lgamma(n1 - k + 1)
+                + math.lgamma(n2 + 1) - math.lgamma(total_s - k + 1) - math.lgamma(n2 - total_s + k + 1)
+                - (math.lgamma(total + 1) - math.lgamma(total_s + 1) - math.lgamma(total - total_s + 1)))
+
+    observado = log_prob(s1)
+    ks = range(max(0, total_s - n2), min(n1, total_s) + 1)
+    return min(1.0, sum(math.exp(log_prob(k)) for k in ks if log_prob(k) <= observado + 1e-7))
+
+
+def arred(valor):
+    """Arredonda 1 casa com meio para cima, igual ao ROUND do SQLite (81,25 vira 81,3)."""
+    return float(Decimal(repr(valor)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def intervalos_e_testes(r):
+    """Taxa de cada grupo com intervalo de 95% e o teste da diferença entre os grupos.
+
+    A diferença usa o intervalo de Newcombe (combina os dois intervalos de Wilson).
+    São 10 fatores testados ao mesmo tempo, então também marco quem passa no
+    limite de Bonferroni (0,05 / 10 = 0,005)."""
+    linhas = []
+
+    def comparar(nome, ga, sa, na, gb, sb, nb, teste):
+        pa, pb = sa / na, sb / nb
+        la, ua = wilson(sa, na)
+        lb, ub = wilson(sb, nb)
+        dif = pa - pb
+        dif_min = dif - math.sqrt((pa - la) ** 2 + (ub - pb) ** 2)
+        dif_max = dif + math.sqrt((ua - pa) ** 2 + (pb - lb) ** 2)
+        p = qui_quadrado(sa, na, sb, nb)[1] if teste == "qui-quadrado" else fisher(sa, na, sb, nb)
+        linhas.append({
+            "comparacao": nome, "grupo_a": ga, "funcionarios_a": na, "sairam_a": sa,
+            "taxa_a_pct": arred(100 * pa), "ic95_a_min": arred(100 * la), "ic95_a_max": arred(100 * ua),
+            "grupo_b": gb, "funcionarios_b": nb, "sairam_b": sb,
+            "taxa_b_pct": arred(100 * pb), "ic95_b_min": arred(100 * lb), "ic95_b_max": arred(100 * ub),
+            "diferenca_pp": arred(100 * dif), "ic95_dif_min": arred(100 * dif_min),
+            "ic95_dif_max": arred(100 * dif_max), "teste": teste, "p_valor": p,
+        })
+
+    for _, f in r["09_fatores"].iterrows():
+        comparar(f["fator"], "com o fator", int(f["sairam_com_fator"]), int(f["funcionarios_com_fator"]),
+                 "resto da empresa", int(f["sairam_sem_fator"]), int(f["funcionarios_sem_fator"]), "qui-quadrado")
+    per = r["10_perfil_risco"].set_index("fatores")
+    comparar("3 fatores contra nenhum", "3 fatores", int(per.loc[3, "sairam"]), int(per.loc[3, "funcionarios"]),
+             "nenhum fator", int(per.loc[0, "sairam"]), int(per.loc[0, "funcionarios"]), "exato de Fisher")
+
+    tabela = pd.DataFrame(linhas)
+    # limite do p-valor: 0,005 para os 10 fatores (Bonferroni); 0,05 para a comparação única do perfil
+    tabela["limite_p"] = np.where(tabela["teste"] == "qui-quadrado", 0.05 / len(r["09_fatores"]), 0.05)
+    tabela["passa_limite"] = (tabela["p_valor"] < tabela["limite_p"]).astype(int)
+    tabela["p_valor"] = tabela["p_valor"].map(lambda v: float(f"{v:.3g}"))
+    tabela.to_csv(RESULTADOS / "14_intervalos_testes.csv", index=False, encoding="utf-8-sig")
+
+    geral = r["01_taxa_geral"].iloc[0]
+    lg, ug = wilson(int(geral["sairam"]), int(geral["funcionarios"]))
+    geral_ic = (arred(100 * lg), arred(100 * ug))
+    print(f"\nIntervalos e testes (taxa geral: IC 95% {geral_ic[0]} a {geral_ic[1]})\n"
+          f"{tabela[['comparacao', 'taxa_a_pct', 'ic95_a_min', 'ic95_a_max', 'taxa_b_pct', 'diferenca_pp', 'ic95_dif_min', 'ic95_dif_max', 'p_valor', 'passa_limite']].to_string(index=False)}")
+    return tabela, geral_ic
+
+
 # ---------- 3. gráficos ----------
 
 def salvar(fig, nome):
     fig.tight_layout()
-    fig.savefig(GRAFICOS / nome, dpi=150, bbox_inches="tight", facecolor="#f7f8f5")
+    fig.savefig(GRAFICOS / nome, dpi=150, bbox_inches="tight", facecolor="#fbf9f4")
     plt.close(fig)
 
 
@@ -223,7 +313,7 @@ def grafico_fatores(df, media, top3):
     barras(ax, df["fator"], df["taxa_com_fator_pct"], media,
            "Taxa de saída de quem tem cada fator", detalhes, destaque=set(top3))
     ax.set_xlim(0, df["taxa_com_fator_pct"].max() * 2.0)
-    fig.text(0.01, -0.02, "Ordem: maior diferença em relação ao resto da empresa primeiro. Azul: os 3 primeiros. "
+    fig.text(0.01, -0.02, "Ordem: maior diferença em relação ao resto da empresa primeiro. Em destaque: os 3 primeiros. "
              "Só grupos com pelo menos 10% dos funcionários.", fontsize=9, color=CINZA)
     salvar(fig, "fatores.png")
 
@@ -298,7 +388,7 @@ def grafico_regressao(df):
 
 # ---------- 4. números, conclusões e recomendações ----------
 
-def calcular_numeros(r, reg, auc):
+def calcular_numeros(r, reg, auc, testes, geral_ic):
     geral = r["01_taxa_geral"].iloc[0]
     dep = r["02_departamento"]
     car = r["03_cargo"]
@@ -325,6 +415,18 @@ def calcular_numeros(r, reg, auc):
     dois_ou_mais = per.loc[[2, 3]]
     car_alto = car.iloc[0]
     dep_alto, dep_baixo = dep.iloc[0], dep.iloc[-1]
+
+    ts = testes.set_index("comparacao")
+
+    def faixa(lo, hi):
+        return f"{br(lo)}% a {br(hi)}%"
+
+    def pval(v):
+        return "menor que 0,001" if v < 0.001 else br(v, 3)
+
+    he_t, tempo_t, sal_t = ts.loc["Faz hora extra"], ts.loc[TOP3_SQL[0]], ts.loc[TOP3_SQL[2]]
+    tres_t = ts.loc["3 fatores contra nenhum"]
+    fatores_t = ts[ts["teste"] == "qui-quadrado"]
 
     t = {
         "funcionarios": br(int(geral["funcionarios"]), 0),
@@ -364,6 +466,21 @@ def calcular_numeros(r, reg, auc):
         "dois_mais_pct": pct(dois_ou_mais["pct_funcionarios"].sum()),
         "dois_mais_saidas": pct(dois_ou_mais["pct_das_saidas"].sum()),
         "dois_mais_n": br(int(dois_ou_mais["funcionarios"].sum()), 0),
+        # intervalos de 95% e testes (resultados/14_intervalos_testes.csv)
+        "taxa_geral_ic": faixa(*geral_ic),
+        "tres_ic": faixa(tres_t["ic95_a_min"], tres_t["ic95_a_max"]),
+        "zero_ic": faixa(tres_t["ic95_b_min"], tres_t["ic95_b_max"]),
+        "tres_p": pval(tres_t["p_valor"]),
+        "he_ic": faixa(he_t["ic95_a_min"], he_t["ic95_a_max"]),
+        "sem_he_ic": faixa(he_t["ic95_b_min"], he_t["ic95_b_max"]),
+        "he_dif": br(he_t["diferenca_pp"]),
+        "he_dif_ic": f"{br(he_t['ic95_dif_min'])} a {br(he_t['ic95_dif_max'])}",
+        "he_p": pval(he_t["p_valor"]),
+        "tempo_dif_ic": f"{br(tempo_t['ic95_dif_min'])} a {br(tempo_t['ic95_dif_max'])}",
+        "sal_dif_ic": f"{br(sal_t['ic95_dif_min'])} a {br(sal_t['ic95_dif_max'])}",
+        "n_testes": str(len(fatores_t)),
+        "n_passa_limite": str(int(fatores_t["passa_limite"].sum())),
+        "or_he_ic": f"{br(reg_i.loc['Faz hora extra', 'ic95_inferior'], 2)} a {br(reg_i.loc['Faz hora extra', 'ic95_superior'], 2)}",
     }
 
     conclusoes = [
@@ -377,13 +494,15 @@ def calcular_numeros(r, reg, auc):
         f"(+{t['f2_dif']} pontos, {t['f2_vezes']} vezes) e estar na faixa salarial mais baixa "
         f"(+{t['f3_dif']} pontos, {t['f3_vezes']} vezes).",
         f"Hora extra: a taxa de saída de quem faz é {t['he_taxa']}; de quem não faz, {t['sem_he_taxa']}. "
+        f"A diferença de {t['he_dif']} pontos tem intervalo de 95% de {t['he_dif_ic']} pontos (qui-quadrado, p {t['he_p']}). "
         f"Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída "
         f"{t['or_he']} vezes maiores; quem tem menos de 2 anos de empresa, {t['or_tempo']} vezes; "
         f"a faixa salarial mais baixa, {t['or_salario']} vezes.",
         f"Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é {t['amb1_taxa']} "
         f"(contra {t['amb4_taxa']} na nota mais alta). Distância de casa: {t['dist_perto_taxa']} "
         f"entre quem mora mais perto (faixa 1 a 5) e {t['dist_longe_taxa']} entre quem mora mais longe (21 a 29).",
-        f"Quem tem mais risco: entre os {t['tres_n']} funcionários com os 3 fatores, {t['tres_taxa']} saíram. "
+        f"Quem tem mais risco: entre os {t['tres_n']} funcionários com os 3 fatores, {t['tres_taxa']} saíram "
+        f"(intervalo de 95%: {t['tres_ic']}). "
         f"Quem tem 2 ou 3 fatores é {t['dois_mais_pct']} da empresa e concentra {t['dois_mais_saidas']} "
         f"das saídas. Sem nenhum fator, a taxa cai para {t['zero_taxa']}.",
     ]
@@ -556,8 +675,9 @@ def main():
     r = rodar_consultas(con)
     reg, auc = regressao_logistica(con)
     con.close()
+    testes, geral_ic = intervalos_e_testes(r)
 
-    t, conclusoes, recomendacoes, top3 = calcular_numeros(r, reg, auc)
+    t, conclusoes, recomendacoes, top3 = calcular_numeros(r, reg, auc, testes, geral_ic)
     media = float(r["01_taxa_geral"].iloc[0]["taxa_saida_pct"])
     grafico_fatores(r["09_fatores"], media, top3)
     grafico_cargos(r["03_cargo"], media)

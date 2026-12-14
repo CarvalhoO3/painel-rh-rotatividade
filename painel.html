@@ -5,30 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel de RH: quem sai, onde e quem tem mais risco | Luan Carvalho</title>
 <meta name="description" content="Análise de rotatividade com a base fictícia de estudo da IBM (1.470 funcionários): taxa de saída por departamento, cargo, hora extra, tempo de empresa e salário, com SQL e Python.">
-<meta name="theme-color" content="#ECEEE9">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%2216%22 width=%226%22 height=%2212%22 fill=%22%2318202D%22/%3E%3Crect x=%2213%22 y=%229%22 width=%226%22 height=%2219%22 fill=%22%23F2C230%22/%3E%3Crect x=%2222%22 y=%224%22 width=%226%22 height=%2224%22 fill=%22%2318202D%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#F1ECE2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%2216%22 width=%226%22 height=%2212%22 fill=%22%23231E1A%22/%3E%3Crect x=%2213%22 y=%229%22 width=%226%22 height=%2219%22 fill=%22%23B0441E%22/%3E%3Crect x=%2222%22 y=%224%22 width=%226%22 height=%2224%22 fill=%22%23231E1A%22/%3E%3C/svg%3E">
 <script>document.documentElement.className = "js";</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
 <style>
-  /* Mesmo sistema do portfólio: papel frio, tinta grafite, cobalto para ação
-     e marca-texto amarelo só no número que importa. */
+  /* Ficha de RH: papel cru, tinta sépia, ferrugem para "acima da média" e para ação,
+     pêssego de marca-texto só no número que importa. Títulos em serifa de sistema
+     (sem fonte baixada da internet), corpo em sans de sistema. */
   :root {
-    --papel: #ECEEE9;
-    --folha: #F7F8F5;
-    --trilho: #E3E6E0;
-    --tinta: #18202D;
-    --grafite: #475163;
-    --linha: rgba(24, 32, 45, 0.14);
-    --linha-forte: rgba(24, 32, 45, 0.28);
-    --cobalto: #2B45D8;
-    --cobalto-escuro: #1F34AE;
-    --neutro: #6F788A;
-    --marca-texto: #F2C230;
-    --r0: #C5CCF4; --r1: #8798EC; --r2: #4A60E0; --r3: #1F34AE;
+    --papel: #F1ECE2;
+    --folha: #FBF9F4;
+    --trilho: #E6DFD2;
+    --tinta: #231E1A;
+    --grafite: #5A5047;
+    --linha: rgba(35, 30, 26, 0.14);
+    --linha-forte: rgba(35, 30, 26, 0.30);
+    --acento: #A63F1B;
+    --acento-escuro: #7C2E12;
+    --neutro: #7A7065;
+    --marca-texto: #F4C3A8;
+    --r0: #F2D5C6; --r1: #E29A78; --r2: #B9532C; --r3: #6E2810;
 
-    --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --fonte: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --serifa: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --texto: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
     --pequeno: 0.875rem;
     --micro: 0.8125rem;
@@ -49,14 +48,13 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: var(--marca-texto); color: var(--tinta); }
-  a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
-  a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
-  :focus-visible { outline: 3px solid var(--cobalto); outline-offset: 3px; border-radius: 2px; }
-  h1, h2, h3 { margin: 0; line-height: 1.08; letter-spacing: -0.025em; font-weight: 750; text-wrap: balance; }
+  a { color: var(--acento); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--acento-escuro); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; border-radius: 2px; }
+  h1, h2, h3 { margin: 0; line-height: 1.1; letter-spacing: -0.01em; font-weight: 700; font-family: var(--serifa); text-wrap: balance; }
   p { margin: 0 0 1em; max-width: 64ch; text-wrap: pretty; }
   mark { background: linear-gradient(transparent 58%, var(--marca-texto) 58%, var(--marca-texto) 92%, transparent 92%);
          color: inherit; padding: 0 0.08em; font-weight: 650; }
-  /* Números tabulares só nas tabelas: nesta fonte o modo tabular alarga vírgula e ponto. */
   .pular { position: absolute; left: 1rem; top: -4rem; z-index: 30; background: var(--tinta); color: var(--papel);
            padding: 0.75rem 1rem; text-decoration: none; }
   .pular:focus { top: 1rem; color: var(--papel); }
@@ -78,7 +76,7 @@
   .barra-topo nav ul { display: flex; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
   .barra-topo nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.6rem;
                       color: var(--tinta); text-decoration: none; font-size: var(--pequeno); font-weight: 600; }
-  .barra-topo nav a:hover { color: var(--cobalto); text-decoration: underline; }
+  .barra-topo nav a:hover { color: var(--acento); text-decoration: underline; }
   .nav-secao { display: none; }
   @media (min-width: 52rem) { .nav-secao { display: list-item; } }
 
@@ -90,22 +88,23 @@
             display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; }
   .selo { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.6rem; border-radius: 999px;
           border: 1px solid var(--linha-forte); font-size: var(--micro); font-weight: 600; color: var(--tinta); }
-  .selo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--marca-texto); outline: 1px solid rgba(24,32,45,.35); }
-  h1 { font-size: var(--titulo); max-width: 20ch; margin-bottom: 1rem; letter-spacing: -0.035em; }
+  .selo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--marca-texto); outline: 1px solid rgba(35,30,26,.35); }
+  h1 { font-size: var(--titulo); max-width: 20ch; margin-bottom: 1rem; letter-spacing: -0.02em; }
   .lide { font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem); line-height: 1.45; color: var(--grafite); max-width: 52ch; }
 
   .kpis { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 0.75rem;
           grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); }
-  .kpi { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio);
+  .kpi { background: var(--folha); border: 1px solid var(--linha); border-top: 3px solid var(--tinta); border-radius: 0 0 var(--raio) var(--raio);
          padding: 1.15rem 1.25rem 1.1rem; display: grid; gap: 0.35rem; align-content: start; }
   .kpi-nome { font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
-  .kpi-valor { font-size: var(--numero); font-weight: 750; line-height: 1; letter-spacing: -0.04em; margin: 0.15rem 0 0.1rem; }
+  .kpi-valor { font-family: var(--serifa); font-size: var(--numero); font-weight: 700; line-height: 1; letter-spacing: -0.02em; margin: 0.15rem 0 0.1rem; font-variant-numeric: lining-nums; }
+  .kpi-ic { font-size: var(--micro); color: var(--grafite); margin: 0; }
   .kpi:first-child .kpi-valor { justify-self: start; padding: 0 0.06em;
     background: linear-gradient(transparent 60%, var(--marca-texto) 60%, var(--marca-texto) 90%, transparent 90%); }
   .kpi-contexto { font-size: var(--pequeno); color: var(--grafite); line-height: 1.4; margin: 0; }
   .mini { display: grid; gap: 4px; margin-top: 0.55rem; }
   .mini span { display: block; height: 6px; border-radius: 0 3px 3px 0; background: var(--neutro); }
-  .mini span:first-child { background: var(--cobalto); }
+  .mini span:first-child { background: var(--acento); }
 
   /* Seções */
   .secao { padding: clamp(2.5rem, 2rem + 3vw, 4.5rem) 0 0; }
@@ -123,7 +122,7 @@
   select {
     font: inherit; font-size: var(--pequeno); color: var(--tinta); min-height: 44px; width: 100%;
     padding: 0 2.2rem 0 0.75rem; border: 1.5px solid var(--linha-forte); border-radius: var(--raio);
-    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2318202D' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 0.8rem center;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23231E1A' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 0.8rem center;
     appearance: none; cursor: pointer; transition: border-color 150ms var(--saida);
   }
   select:hover { border-color: var(--tinta); }
@@ -137,12 +136,12 @@
                   transition: background-color 150ms var(--saida), color 150ms var(--saida), transform 150ms var(--saida); }
   .pilulas label:hover span { border-color: var(--tinta); }
   .pilulas input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
-  .pilulas input:focus-visible + span { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+  .pilulas input:focus-visible + span { outline: 3px solid var(--acento); outline-offset: 2px; }
   .pilulas label:active span { transform: scale(0.97); }
   .limpar { font: inherit; font-size: var(--pequeno); font-weight: 650; min-height: 44px; padding: 0 0.9rem;
-            background: transparent; color: var(--cobalto); border: 0; border-radius: var(--raio); cursor: pointer;
+            background: transparent; color: var(--acento); border: 0; border-radius: var(--raio); cursor: pointer;
             text-decoration: underline; text-underline-offset: 0.2em; }
-  .limpar:hover { color: var(--cobalto-escuro); }
+  .limpar:hover { color: var(--acento-escuro); }
   .limpar:disabled { color: var(--neutro); text-decoration: none; cursor: default; }
 
   .resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1rem; margin: 1.25rem 0 0;
@@ -170,7 +169,7 @@
   .barra { position: absolute; inset: 0; background: var(--neutro); border-radius: 0 4px 4px 0;
            clip-path: inset(0 calc(100% - var(--w, 0%)) 0 0 round 0 4px 4px 0);
            transition: clip-path 380ms var(--saida); }
-  .acima .barra { background: var(--cobalto); }
+  .acima .barra { background: var(--acento); }
   .pequeno .barra { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 7px); }
   .barra-media { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--tinta); transition: left 380ms var(--saida); }
   @media (min-width: 40rem) {
@@ -182,12 +181,12 @@
              font-size: var(--micro); color: var(--grafite); }
   .legenda li { display: inline-flex; align-items: center; gap: 0.4rem; }
   .ch { display: inline-block; width: 14px; height: 10px; border-radius: 0 3px 3px 0; background: var(--neutro); }
-  .ch.cobalto { background: var(--cobalto); }
+  .ch.acento { background: var(--acento); }
   .ch.media { width: 2px; height: 14px; border-radius: 0; background: var(--tinta); }
   .ch.listra { background: var(--neutro) repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 7px); }
-  .ch.ponto { width: 11px; height: 11px; border-radius: 50%; background: var(--cobalto); }
+  .ch.ponto { width: 11px; height: 11px; border-radius: 50%; background: var(--acento); }
   .ch.vazio { width: 11px; height: 11px; border-radius: 50%; background: var(--folha); border: 2px solid var(--neutro); }
-  .ch.linha-ic { width: 16px; height: 2px; border-radius: 0; background: var(--cobalto); }
+  .ch.linha-ic { width: 16px; height: 2px; border-radius: 0; background: var(--acento); }
 
   /* Concentração: barra dividida em partes */
   .partes { display: grid; gap: 0.5rem; margin-top: 1.25rem; }
@@ -207,9 +206,9 @@
   .eixo span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
   .pontos .barra-trilho { background: transparent; height: 22px; border-radius: 0;
                           background-image: linear-gradient(var(--trilho), var(--trilho)); background-size: 100% 2px; background-position: 0 50%; background-repeat: no-repeat; }
-  .liga { position: absolute; top: 50%; height: 4px; margin-top: -2px; background: color-mix(in srgb, var(--cobalto) 35%, var(--folha)); border-radius: 2px; }
+  .liga { position: absolute; top: 50%; height: 4px; margin-top: -2px; background: color-mix(in srgb, var(--acento) 35%, var(--folha)); border-radius: 2px; }
   .pt { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-        background: var(--cobalto); box-shadow: 0 0 0 2px var(--folha); }
+        background: var(--acento); box-shadow: 0 0 0 2px var(--folha); }
   .pt.resto { background: var(--folha); border: 2.5px solid var(--neutro); }
   .pt.fraco { background: var(--neutro); }
   .ref { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px solid var(--grafite); }
@@ -217,7 +216,7 @@
   .tag { display: inline-block; font-size: 0.75rem; font-weight: 600; color: var(--grafite); border: 1px solid var(--linha-forte);
          border-radius: 999px; padding: 0 0.45rem; margin-left: 0.25rem; }
   .alternar { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-size: var(--pequeno); font-weight: 600; cursor: pointer; }
-  .alternar input { width: 18px; height: 18px; accent-color: var(--cobalto); margin: 0; }
+  .alternar input { width: 18px; height: 18px; accent-color: var(--acento); margin: 0; }
 
   /* Achados */
   .achado { display: grid; gap: 1.25rem 2.5rem; padding: 2rem 0; border-top: 1px solid var(--linha); }
@@ -238,8 +237,8 @@
   /* Tabelas */
   details { margin-top: 1rem; }
   summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 0.4rem;
-            font-size: var(--pequeno); font-weight: 650; color: var(--cobalto); }
-  summary:hover { color: var(--cobalto-escuro); text-decoration: underline; }
+            font-size: var(--pequeno); font-weight: 650; color: var(--acento); }
+  summary:hover { color: var(--acento-escuro); text-decoration: underline; }
   .tabela-caixa { overflow: auto; max-height: 26rem; margin-top: 0.5rem; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--folha); }
   .tabela-caixa.aberta { max-height: none; margin-top: 1.25rem; }
   table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--pequeno); }
@@ -263,7 +262,7 @@
                 border-top: 1px solid var(--linha); }
   .lista-recs li { counter-increment: rec; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0.75rem;
                    padding: 1rem 0; border-bottom: 1px solid var(--linha); max-width: 70ch; text-wrap: pretty; }
-  .lista-recs li::before { content: counter(rec, decimal-leading-zero); font-weight: 750; color: var(--cobalto); }
+  .lista-recs li::before { content: counter(rec, decimal-leading-zero); font-weight: 750; color: var(--acento); }
   .conclusoes { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.6rem; max-width: 72ch; }
   .metodo { display: grid; gap: 0; margin: 0; }
   .metodo > div { display: grid; gap: 0.2rem 2rem; padding: 1rem 0; border-top: 1px solid var(--linha); }
@@ -278,8 +277,8 @@
            transition: background-color 150ms var(--saida), color 150ms var(--saida), transform 150ms var(--saida); }
   .botao:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
   .botao:active { transform: scale(0.97); }
-  .botao-principal { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
-  .botao-principal:hover { background: var(--cobalto-escuro); border-color: var(--cobalto-escuro); color: #fff; }
+  .botao-principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .botao-principal:hover { background: var(--acento-escuro); border-color: var(--acento-escuro); color: #fff; }
 
   .rodape { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem;
             margin-top: clamp(3rem, 2rem + 4vw, 5rem); padding: 1.25rem 0 2rem; border-top: 1px solid var(--linha);
@@ -289,12 +288,12 @@
   /* Dica (tooltip) */
   .dica { position: fixed; z-index: 40; pointer-events: none; max-width: 17rem; padding: 0.55rem 0.75rem;
           background: var(--tinta); color: var(--papel); border-radius: var(--raio); font-size: var(--micro); line-height: 1.4;
-          box-shadow: 0 6px 20px rgba(24,32,45,.22); opacity: 0; transform: translateY(4px);
+          box-shadow: 0 6px 20px rgba(35,30,26,.22); opacity: 0; transform: translateY(4px);
           transition: opacity 120ms var(--saida), transform 120ms var(--saida); }
   .dica.visivel { opacity: 1; transform: none; }
   .dica strong { display: block; font-size: 1rem; }
   .dica span { display: block; }
-  .dica .fraca { color: #C9CED8; }
+  .dica .fraca { color: #D6CCBF; }
   [data-dica] { cursor: default; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -314,7 +313,7 @@
 
 <header class="barra-topo">
   <a class="marca" href="https://carvalhoo3.github.io/">
-    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="16" width="6" height="12" fill="currentColor"/><rect x="13" y="9" width="6" height="19" fill="#F2C230"/><rect x="22" y="4" width="6" height="24" fill="currentColor"/></svg>
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="16" width="6" height="12" fill="currentColor"/><rect x="13" y="9" width="6" height="19" fill="#B0441E"/><rect x="22" y="4" width="6" height="24" fill="currentColor"/></svg>
     <span>Luan Carvalho</span><span class="sep">· portfólio</span>
   </a>
   <nav aria-label="Seções do painel">
@@ -329,15 +328,16 @@
 
 <main id="conteudo" class="pagina">
   <section class="abertura" aria-labelledby="titulo">
-    <p class="rotulo">Projeto de análise de dados · RH <span class="selo">Dados fictícios de estudo da IBM</span></p>
+    <p class="rotulo">Relatório para a gerência de RH <span class="selo">Dados fictícios de estudo da IBM</span></p>
     <h1 id="titulo">Quem sai da empresa, onde e quem tem mais risco</h1>
     <p class="lide">1.470 funcionários de uma base fictícia, criada pela IBM para estudo, analisados com SQL e Python.
-      Os números mostram quais grupos saem mais. Eles apontam associação, não causa.</p>
+      A pergunta de partida: onde a saída se concentra e por onde o RH começa. Os números mostram quem saiu; o motivo de cada saída a base não traz.</p>
 
     <ul class="kpis">
       <li class="kpi">
         <span class="kpi-nome">Taxa de saída da empresa</span>
         <span class="kpi-valor">16,1%</span>
+        <p class="kpi-ic">Intervalo de 95%: 14,3% a 18,1%</p>
         <p class="kpi-contexto">237 de 1.470 pessoas saíram. Juntas, recebiam 11,9% da folha mensal.</p>
       </li>
       <li class="kpi">
@@ -349,13 +349,15 @@
       <li class="kpi">
         <span class="kpi-nome">Saída de quem faz hora extra</span>
         <span class="kpi-valor">30,5%</span>
+        <p class="kpi-ic">Intervalo de 95%: 26,3% a 35,1%</p>
         <p class="kpi-contexto">Contra 10,4% de quem não faz. 28,3% da empresa faz hora extra.</p>
         <span class="mini so-js" data-valores="30,5%|10,4%" aria-hidden="true"></span>
       </li>
       <li class="kpi">
         <span class="kpi-nome">Saída de quem soma os 3 fatores</span>
         <span class="kpi-valor">81,3%</span>
-        <p class="kpi-contexto">São 32 pessoas. Sem nenhum dos fatores, a taxa é 7,4%.</p>
+        <p class="kpi-ic">Intervalo de 95%: 64,7% a 91,1%</p>
+        <p class="kpi-contexto">São só 32 pessoas, por isso o intervalo é largo. Sem nenhum dos fatores, a taxa é 7,4%.</p>
         <span class="mini so-js" data-valores="81,3%|7,4%" aria-hidden="true"></span>
       </li>
     </ul>
@@ -400,7 +402,7 @@
         <p class="resposta" id="p1-resposta" aria-live="polite"></p>
         <div class="grafico" id="g-fator"></div>
         <ul class="legenda">
-          <li><span class="ch cobalto"></span>acima da média do recorte</li>
+          <li><span class="ch acento"></span>acima da média do recorte</li>
           <li><span class="ch"></span>na média ou abaixo</li>
           <li><span class="ch media"></span>média do recorte</li>
           <li><span class="ch listra"></span>menos de 20 pessoas: oscila muito</li>
@@ -446,7 +448,7 @@
         <div class="grafico" id="g-dep"><noscript><img class="fig-png" src="graficos/cargos.png" alt="Taxa de saída por cargo. Representante de vendas tem a maior, 39,8%." loading="lazy"></noscript></div>
         <div class="grafico" id="g-cargo"></div>
         <ul class="legenda so-js">
-          <li><span class="ch cobalto"></span>acima da média da empresa</li>
+          <li><span class="ch acento"></span>acima da média da empresa</li>
           <li><span class="ch"></span>na média ou abaixo</li>
           <li><span class="ch media"></span>média da empresa (16,1%)</li>
         </ul>
@@ -459,7 +461,7 @@
         <span class="indice">02 · FATORES</span>
         <h3 id="a2">Quais fatores mais separam quem sai de quem fica?</h3>
         <p class="resposta">Menos de 2 anos de empresa (34,9%), hora extra (30,5%) e faixa salarial mais baixa (29,3%). Em cada um, a taxa é de <mark>2,5 a 2,9 vezes</mark> a do resto da empresa.</p>
-        <p class="nota">Cada fator divide a empresa em dois grupos. Ordem: maior diferença em pontos percentuais. Só entram no ranking grupos com pelo menos 10% das pessoas.</p>
+        <p class="nota">Cada fator divide a empresa em dois grupos. Ordem: maior diferença em pontos percentuais. Só entram no ranking grupos com pelo menos 10% das pessoas. Na hora extra, a diferença de 20,1 pontos tem intervalo de 95% de 15,4 a 25,0 pontos (qui-quadrado, p menor que 0,001). Dos 10 fatores testados, 9 passam no limite corrigido para muitos testes (p abaixo de 0,005).</p>
       </div>
       <figure>
         <label class="alternar so-js"><input type="checkbox" id="mostrar-pequenos"> Mostrar também os grupos pequenos</label>
@@ -485,7 +487,7 @@
         </div>
         <div class="grafico" id="g-sat" style="margin-top:1rem"><noscript><img class="fig-png" src="graficos/satisfacao.png" alt="Taxa de saída por nota de satisfação." loading="lazy"><img class="fig-png" src="graficos/recortes.png" alt="Taxa de saída por faixa salarial, hora extra, distância de casa e tempo de empresa." loading="lazy" style="margin-top:1rem"></noscript></div>
         <ul class="legenda so-js">
-          <li><span class="ch cobalto"></span>acima da média da empresa</li>
+          <li><span class="ch acento"></span>acima da média da empresa</li>
           <li><span class="ch"></span>na média ou abaixo</li>
           <li><span class="ch media"></span>média da empresa (16,1%)</li>
         </ul>
@@ -498,7 +500,7 @@
         <span class="indice">04 · FATORES JUNTOS</span>
         <h3 id="a4">Quando os fatores entram juntos na conta, o que se mantém?</h3>
         <p class="resposta">Os 3 fatores do topo continuam ligados a mais saída. A maior razão de chances é de quem tem o fator "Faz hora extra": chances de saída <mark>4,77 vezes</mark> maiores, com os outros fatores iguais.</p>
-        <p class="nota">Vários fatores andam juntos: quem tem menos de 2 anos de empresa ganha em média 4.565 por mês, contra 6.835 do resto, e 52,1% dessas pessoas estão na faixa salarial mais baixa. A regressão logística separa um pouco esse efeito. Ela mostra associação, não causa, e foi medida na própria base (AUC 0,80), sem teste em dados novos.</p>
+        <p class="nota">Vários fatores andam juntos: quem tem menos de 2 anos de empresa ganha em média 4.565 por mês, contra 6.835 do resto, e 52,1% dessas pessoas estão na faixa salarial mais baixa. A regressão logística separa um pouco esse efeito. Ela mede quanto cada fator anda junto com a saída, sem dizer se o provoca, e foi medida na própria base (AUC 0,80), sem teste em dados novos.</p>
       </div>
       <figure>
         <div class="grafico" id="g-reg"><noscript><img class="fig-png" src="graficos/regressao.png" alt="Razão de chances de cada fator na regressão logística, com intervalo de 95%." loading="lazy"></noscript></div>
@@ -521,7 +523,7 @@
     <ol class="lista-recs"><li>Acompanhar de perto os primeiros 2 anos: a taxa de saída nessa fase é 34,9%, contra 10,4% de quem tem 10 anos ou mais. Conversas de acompanhamento aos 3, 6 e 12 meses e um padrinho para cada pessoa nova.</li><li>Pôr limite e controle na hora extra: 28,3% da empresa faz hora extra e a taxa de saída desse grupo é 30,5%. Medir por equipe todo mês e redistribuir carga nas equipes com mais gente em hora extra.</li><li>Revisar os salários da faixa mais baixa: entre os 25% que ganham menos (até 2.911 por mês) a taxa de saída é 29,3%, contra 10,4% na faixa mais alta. Comparar esses salários com o mercado antes de abrir novas vagas no mesmo valor.</li><li>Olhar o cargo de representante de vendas em separado: 39,8% de saída. Fazer entrevista de desligamento em todas as saídas desse cargo para descobrir o motivo, que a base não mostra.</li><li>Montar uma lista de atenção com quem tem 2 ou 3 dos fatores (223 pessoas). O objetivo é conversar e corrigir condições de trabalho, sem usar a lista para punir ninguém.</li></ol>
     <details>
       <summary>Ver todas as conclusões com os números</summary>
-      <ol class="conclusoes" style="margin-top:0.75rem"><li>Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.</li><li>Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.</li><li>Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).</li><li>Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.</li><li>Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).</li><li>Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram. Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.</li></ol>
+      <ol class="conclusoes" style="margin-top:0.75rem"><li>Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.</li><li>Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.</li><li>Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).</li><li>Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. A diferença de 20,1 pontos tem intervalo de 95% de 15,4 a 25,0 pontos (qui-quadrado, p menor que 0,001). Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.</li><li>Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).</li><li>Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram (intervalo de 95%: 64,7% a 91,1%). Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%.</li></ol>
     </details>
   </section>
 
@@ -534,9 +536,9 @@
       <div><dt>Fonte</dt><dd><a href="https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset">IBM HR Analytics Employee Attrition &amp; Performance</a> (Kaggle), baixada do repositório <a href="https://github.com/IBM/employee-attrition-aif360">IBM/employee-attrition-aif360</a>. Base fictícia, criada por cientistas de dados da IBM para estudo: 1.470 funcionários, uma linha por pessoa.</dd></div>
       <div><dt>Licença</dt><dd><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> para a base e <a href="https://opendatacommons.org/licenses/dbcl/1-0/">DbCL 1.0</a> para o conteúdo.</dd></div>
       <div><dt>Período</dt><dd>A base não informa. É uma foto só da empresa, com a marcação de quem saiu.</dd></div>
-      <div><dt>Método</dt><dd>O CSV vira uma tabela no SQLite e 12 consultas SQL comentadas respondem às perguntas (taxa por grupo, fatores, perfil de risco). Uma regressão logística feita com numpy olha os fatores juntos. Este painel é gerado pelo mesmo script, a partir dos resultados em CSV.</dd></div>
+      <div><dt>Método</dt><dd>O CSV vira uma tabela no SQLite e 12 consultas SQL comentadas respondem às perguntas (taxa por grupo, fatores, perfil de risco). Cada taxa tem intervalo de Wilson de 95% e cada comparação tem teste (qui-quadrado; exato de Fisher no grupo de 32 pessoas). Uma regressão logística feita com numpy olha os fatores juntos. Este painel é gerado pelo mesmo script, a partir dos resultados em CSV.</dd></div>
       <div><dt>Cuidados</dt><dd><ul>
-        <li>Associação não é causa. A base mostra quem saiu, não por que saiu.</li>
+        <li>A base mostra quem saiu e não traz o motivo. Nenhum número aqui prova que um fator provoca a saída.</li>
         <li>Sem custo de rotatividade: a base não traz custo de contratação nem de treinamento, então nenhum valor foi estimado. O único número de dinheiro é a fatia da folha de quem saiu (11,9%).</li>
         <li>A base não informa a moeda dos salários nem a unidade da distância.</li>
         <li>Idade, gênero e estado civil ficaram fora dos fatores. Participação em ações também ficou fora, porque nesta base funciona como estado civil (todos os solteiros têm nível 0).</li>
@@ -823,7 +825,7 @@
       [2, 4].forEach(function (v) { var gl = el("span", "grade-eixo"); gl.style.left = pos(v) + "%"; tr.appendChild(gl); });
       var ref = el("span", "ref"); ref.style.left = pos(1) + "%"; tr.appendChild(ref);
       var ic = el("span", "liga"); ic.style.left = pos(g.min) + "%"; ic.style.width = (pos(g.max) - pos(g.min)) + "%";
-      ic.style.background = "var(--cobalto)"; ic.style.height = "2px"; ic.style.marginTop = "-1px";
+      ic.style.background = "var(--acento)"; ic.style.height = "2px"; ic.style.marginTop = "-1px";
       var p = el("span", "pt" + (g.p < 0.05 && g.or > 1 ? "" : " fraco")); p.style.left = pos(g.or) + "%";
       tr.appendChild(ic); tr.appendChild(p);
       li.appendChild(rot); li.appendChild(tr); li.appendChild(el("span", "barra-val", fmt(g.or, 2)));

@@ -53,15 +53,29 @@
     "zero_pct": "49,4%",
     "dois_mais_pct": "15,2%",
     "dois_mais_saidas": "42,6%",
-    "dois_mais_n": "223"
+    "dois_mais_n": "223",
+    "taxa_geral_ic": "14,3% a 18,1%",
+    "tres_ic": "64,7% a 91,1%",
+    "zero_ic": "5,7% a 9,6%",
+    "tres_p": "menor que 0,001",
+    "he_ic": "26,3% a 35,1%",
+    "sem_he_ic": "8,7% a 12,4%",
+    "he_dif": "20,1",
+    "he_dif_ic": "15,4 a 25,0",
+    "he_p": "menor que 0,001",
+    "tempo_dif_ic": "15,6 a 28,8",
+    "sal_dif_ic": "12,8 a 22,8",
+    "n_testes": "10",
+    "n_passa_limite": "9",
+    "or_he_ic": "3,44 a 6,62"
   },
   "conclusoes": [
     "Taxa geral: 237 de 1.470 funcionários saíram (16,1%). Juntos, eles somavam 11,9% da folha mensal.",
     "Onde: Vendas tem a maior taxa (20,6%) e Pesquisa e Desenvolvimento a menor (13,8%). Por cargo, Representante de vendas lidera com 39,8% (83 pessoas); Diretor de pesquisa tem 2,5%.",
     "Os 3 fatores que mais separam quem sai de quem fica: ter menos de 2 anos de empresa (+22,0 pontos percentuais, 2,7 vezes a taxa do resto), fazer hora extra (+20,1 pontos, 2,9 vezes) e estar na faixa salarial mais baixa (+17,6 pontos, 2,5 vezes).",
-    "Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.",
+    "Hora extra: a taxa de saída de quem faz é 30,5%; de quem não faz, 10,4%. A diferença de 20,1 pontos tem intervalo de 95% de 15,4 a 25,0 pontos (qui-quadrado, p menor que 0,001). Na regressão, com os outros fatores no modelo, quem faz hora extra tem chances de saída 4,77 vezes maiores; quem tem menos de 2 anos de empresa, 3,35 vezes; a faixa salarial mais baixa, 3,27 vezes.",
     "Satisfação pesa, mas menos: com satisfação baixa no ambiente a taxa é 25,4% (contra 13,5% na nota mais alta). Distância de casa: 13,8% entre quem mora mais perto (faixa 1 a 5) e 22,1% entre quem mora mais longe (21 a 29).",
-    "Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram. Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%."
+    "Quem tem mais risco: entre os 32 funcionários com os 3 fatores, 81,3% saíram (intervalo de 95%: 64,7% a 91,1%). Quem tem 2 ou 3 fatores é 15,2% da empresa e concentra 42,6% das saídas. Sem nenhum fator, a taxa cai para 7,4%."
   ],
   "recomendacoes": [
     "Acompanhar de perto os primeiros 2 anos: a taxa de saída nessa fase é 34,9%, contra 10,4% de quem tem 10 anos ou mais. Conversas de acompanhamento aos 3, 6 e 12 meses e um padrinho para cada pessoa nova.",

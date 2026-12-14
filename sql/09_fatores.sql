@@ -7,6 +7,8 @@
 -- Idade, gênero e estado civil ficam de fora de propósito.
 -- Participação em ações também fica de fora: nesta base ela funciona como
 -- estado civil (todos os solteiros têm nível 0).
+-- As contagens (com e sem o fator) alimentam o intervalo de confiança e o
+-- teste qui-quadrado calculados no analise.py.
 -- grupo_relevante = 1 quando o grupo tem pelo menos 10% dos funcionários,
 -- para um grupo pequeno não liderar o ranking por acaso.
 WITH marcas AS (
@@ -25,6 +27,9 @@ por_fator AS (
     SELECT
         fator,
         SUM(tem)                                                    AS funcionarios_com_fator,
+        SUM(saiu * tem)                                             AS sairam_com_fator,
+        SUM(1 - tem)                                                AS funcionarios_sem_fator,
+        SUM(saiu * (1 - tem))                                       AS sairam_sem_fator,
         100.0 * SUM(tem) / COUNT(*)                                 AS pct_funcionarios,
         100.0 * SUM(saiu * tem) / SUM(tem)                          AS taxa_com_fator,
         100.0 * SUM(saiu * (1 - tem)) / SUM(1 - tem)                AS taxa_sem_fator
@@ -34,6 +39,9 @@ por_fator AS (
 SELECT
     fator,
     funcionarios_com_fator,
+    sairam_com_fator,
+    funcionarios_sem_fator,
+    sairam_sem_fator,
     ROUND(pct_funcionarios, 1)                        AS pct_funcionarios,
     ROUND(taxa_com_fator, 1)                          AS taxa_com_fator_pct,
     ROUND(taxa_sem_fator, 1)                          AS taxa_sem_fator_pct,
